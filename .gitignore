@@ -12,3 +12,5 @@ captures/
 kotlin-engine-store/
 .kotlin/
 screenshot*.png
+keystore/
+keystore.properties

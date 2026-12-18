@@ -1,0 +1,414 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TaskDav</string>
+    <string name="back">Voltar</string>
+    <string name="continue_action">Continuar</string>
+    <string name="skip">Pular</string>
+    <string name="get_started">Começar</string>
+    <string name="next">Próximo</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_ok">OK</string>
+    <string name="action_save">Salvar</string>
+    <string name="action_delete">Excluir</string>
+    <string name="action_close">Fechar</string>
+    <string name="action_edit">Editar</string>
+    <string name="action_share">Compartilhar</string>
+    <string name="action_sync">Sincronizar</string>
+    <string name="action_all">Tudo</string>
+    <string name="loading">Carregando…</string>
+    <string name="working">Trabalhando…</string>
+    <string name="saving">Salvando…</string>
+    <string name="offline">Offline</string>
+    <string name="selected">Selecionado</string>
+    <string name="untitled">Sem título</string>
+    <string name="collection_fallback">Coleção</string>
+    <string name="today">Hoje</string>
+    <string name="yesterday">Ontem</string>
+    <string name="tomorrow">Amanhã</string>
+    <string name="all_day">Dia inteiro</string>
+    <string name="no_time">Sem horário</string>
+
+    <!-- Tabs -->
+    <string name="tab_home">Início</string>
+    <string name="tab_calendar">Cal</string>
+    <string name="tab_tasks">Tarefas</string>
+    <string name="tab_notes">Notas</string>
+    <string name="tab_more">Mais</string>
+
+    <!-- Settings hub -->
+    <string name="settings_title">Configurações</string>
+    <string name="settings_syncing">Sincronização</string>
+    <string name="settings_syncing_sub">Local ou CalDAV</string>
+    <string name="settings_appearance">Aparência</string>
+    <string name="settings_appearance_sub">Tema, datas e idioma</string>
+    <string name="settings_export">Exportar</string>
+    <string name="settings_export_sub">Compartilhar como ICS</string>
+    <string name="settings_privacy">Privacidade</string>
+    <string name="settings_privacy_sub">Dados e licença</string>
+    <string name="settings_credits">Créditos</string>
+    <string name="settings_credits_sub">Código aberto</string>
+
+    <!-- Language -->
+    <string name="language_title">Idioma</string>
+    <string name="language_subtitle">Escolha o idioma do app</string>
+    <string name="language_system">Idioma do telefone</string>
+    <string name="language_english">English</string>
+    <string name="language_spanish">Español</string>
+    <string name="language_italian">Italiano</string>
+    <string name="language_portuguese">Português</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_welcome_title">Bem-vindo ao TaskDav</string>
+    <string name="onboarding_welcome_body">Tarefas, calendário e notas no seu telefone, ou sincronizados com o seu próprio servidor CalDAV. Sem Google Play Services.</string>
+    <string name="onboarding_welcome_pick_language">Escolha um idioma</string>
+    <string name="onboarding_sync_title">Local ou CalDAV</string>
+    <string name="onboarding_sync_body">Mantenha os dados só neste dispositivo ou conecte o mesmo servidor CalDAV que você usa com o DAVx⁵. Você pode mudar isso depois em Configurações.</string>
+    <string name="onboarding_tasks_title">Tarefas e categorias</string>
+    <string name="onboarding_tasks_body">Use pastas de categorias, subtarefas, prazos, etiquetas e arrastar e soltar. Funciona offline; sincroniza quando o CalDAV é configurado.</string>
+    <string name="onboarding_calendar_title">Visualizações do calendário</string>
+    <string name="onboarding_calendar_body">Visualizações de dia, semana e mês para eventos. Você também pode mostrá-los no app Calendário do telefone, mesmo sem o DAVx⁵ no modo local.</string>
+    <string name="onboarding_notes_title">Notas</string>
+    <string name="onboarding_notes_body">Escreva notas com etiquetas. Elas sincronizam como VJOURNAL via CalDAV ou ficam no dispositivo no modo local.</string>
+    <string name="onboarding_ready_title">Tudo pronto</string>
+    <string name="onboarding_ready_body">Vamos ativar o armazenamento no dispositivo para você começar agora. Adicione o CalDAV depois em Configurações → Sincronização.</string>
+
+    <string name="caldav_error_auth">Usuário ou senha incorretos, ou esta conta não é permitida no servidor.</string>
+    <string name="caldav_error_network">Não foi possível conectar ao servidor. Verifique a URL e sua conexão de rede.</string>
+    <string name="caldav_error_generic">Não foi possível conectar ao servidor CalDAV.</string>
+    <string name="caldav_error_invalid_url">Essa URL do servidor não parece válida.</string>
+
+    <!-- Widgets -->
+    <string name="widget_loading">TaskDav</string>
+    <string name="widget_calendar_description">Eventos do calendário de hoje</string>
+    <string name="widget_agenda_description">Eventos desta semana ou deste mês</string>
+    <string name="widget_lock_agenda_description">Agenda compacta de semana ou mês (cabe na tela de bloqueio via LockStar)</string>
+    <string name="widget_tasks_description">Tarefas em aberto com prazos</string>
+    <string name="widget_notes_description">Notas recentes</string>
+    <string name="widget_calendar_label">TaskDav Hoje</string>
+    <string name="widget_agenda_label">TaskDav Semana / Mês</string>
+    <string name="widget_lock_agenda_label">TaskDav Agenda compacta</string>
+    <string name="widget_tasks_label">TaskDav Tarefas</string>
+    <string name="widget_notes_label">TaskDav Notas</string>
+
+    <!-- Common dialogs / tags / share -->
+    <string name="datetime_select_time">Selecionar horário</string>
+    <string name="tags_title">Etiquetas</string>
+    <string name="tags_add_label">Adicionar etiqueta</string>
+    <string name="tags_add">Adicionar</string>
+    <string name="tags_cd_remove">Remover %1$s</string>
+    <string name="tag_filter">Filtrar por etiqueta</string>
+    <string name="tag_filter_active">Filtro de etiqueta: %1$s</string>
+    <string name="tag_filter_all">Todas as etiquetas</string>
+    <string name="share_task">Compartilhar tarefa</string>
+    <string name="share_event">Compartilhar evento</string>
+    <string name="share_note">Compartilhar nota</string>
+    <string name="share_due_prefix">Prazo: %1$s</string>
+    <string name="share_note_fallback">Nota</string>
+    <string name="linked_calendar">Calendário</string>
+    <string name="linked_starts">Início: %1$s</string>
+    <string name="linked_ends">Fim: %1$s</string>
+    <string name="linked_all_day">Dia inteiro</string>
+    <string name="linked_cd_update">Atualizar evento do calendário</string>
+    <string name="linked_location">Local</string>
+    <string name="collection_cap_tasks">tarefas</string>
+    <string name="collection_cap_events">eventos</string>
+    <string name="collection_cap_notes">notas</string>
+    <string name="collection_cap_journal">diário</string>
+
+    <!-- Privacy / Credits -->
+    <string name="privacy_title">Privacidade e licença</string>
+    <string name="privacy_body">O TaskDav armazena as credenciais da sua conta e os dados sincronizados apenas neste dispositivo.\n\nAs credenciais ficam em preferências criptografadas no telefone. Tarefas, notas e vínculos de calendário são salvos em um banco de dados local e enviados somente ao servidor CalDAV que você configurar. Nada é enviado aos desenvolvedores do TaskDav nem a redes de anúncios.\n\nO app não inclui analytics, SDKs de relatório de falhas, anúncios nem Google Play Services.\n\nSeus dados de calendário e tarefas continuam sob seu controle no seu próprio servidor (ou em qualquer host CalDAV que você escolher). Você pode excluir o app ou limpar seus dados a qualquer momento para remover a cópia local.\n\nO TaskDav é um software gratuito e de código aberto licenciado sob a GNU General Public License versão 3 (GPLv3). Você é livre para usar, estudar, compartilhar e melhorá-lo nos termos dessa licença.\n\nAs bibliotecas de terceiros usadas pelo TaskDav mantêm suas próprias licenças; veja Créditos.</string>
+    <string name="credits_title">Créditos</string>
+    <string name="credits_body">TaskDav\nCopyright © TaskDav contributors\nLicenciado sob a GNU General Public License v3.0 (GPLv3)\n\nColaboradores:\n\n• Juan Curti (@TechPonzo) - https://github.com/TechPonzo\n\nConstruído com:\n\n• dav4jvm (bitfireAT) - biblioteca cliente WebDAV / CalDAV\n• ical4j - análise e geração de iCalendar\n• AndroidX, Jetpack Compose, Room, WorkManager - frameworks de aplicação Android\n• OkHttp - cliente HTTP\n\nO TaskDav foi projetado para funcionar ao lado do DAVx⁵ e de outros clientes CalDAV no mesmo servidor. Esses projetos são separados e mantêm suas próprias licenças e marcas registradas.\n\nObrigado à comunidade FOSS CalDAV.</string>
+
+    <!-- Syncing -->
+    <string name="syncing_where_live">Onde devem ficar seus calendários, tarefas e notas?</string>
+    <string name="syncing_local_title">Só neste dispositivo</string>
+    <string name="syncing_local_subtitle">Ficar local, nada é enviado</string>
+    <string name="syncing_caldav_title">CalDAV sync</string>
+    <string name="syncing_caldav_subtitle">Sincronizar com seu servidor CalDAV</string>
+    <string name="syncing_local_body">Tudo fica neste telefone. Nada é enviado até você mudar para o CalDAV.</string>
+    <string name="syncing_use_local">Usar armazenamento local</string>
+    <string name="syncing_caldav_body">Conecte-se ao seu servidor CalDAV (por exemplo, o mesmo que o DAVx⁵ usa).</string>
+    <string name="syncing_server_url">URL do servidor</string>
+    <string name="syncing_server_url_placeholder">https://caldav.example/user/</string>
+    <string name="syncing_username">Usuário</string>
+    <string name="syncing_password">Senha</string>
+    <string name="syncing_save_discover">Salvar e descobrir coleções</string>
+    <string name="syncing_collections">Coleções para sincronizar</string>
+    <string name="syncing_phone_calendar">Calendário do telefone</string>
+    <string name="syncing_phone_calendar_body">Funciona sem o DAVx⁵. Usuários no modo local ainda podem compartilhar eventos com o app Calendário do Android.</string>
+    <string name="syncing_import_title">Importar para o TaskDav</string>
+    <string name="syncing_import_body">Trazer eventos do Google Calendário e de outros calendários deste telefone.</string>
+    <string name="syncing_show_in_android">Mostrar o TaskDav no Calendário do Android</string>
+    <string name="syncing_show_in_android_body">Cria uma conta TaskDav (como o DAVx⁵) e publica seus eventos. No Samsung: Calendário → ☰ → gerenciar calendários, e confira também Configurações → Contas.</string>
+    <string name="syncing_publish_now">Publicar eventos agora</string>
+    <string name="syncing_permission_denied">Permissão de calendário negada.</string>
+    <string name="syncing_local_saved">Salvando só neste dispositivo.</string>
+
+    <!-- Collections / Export -->
+    <string name="collections_title">Coleções para sincronizar</string>
+    <string name="collections_done">Concluir</string>
+    <string name="collections_empty">Nenhuma coleção ainda. Salve sua conta e descubra primeiro.</string>
+    <string name="export_intro">Exporte os calendários selecionados como arquivos ICS a partir dos dados já sincronizados neste dispositivo e compartilhe.</string>
+    <string name="export_select_all">Selecionar tudo</string>
+    <string name="export_clear">Limpar</string>
+    <string name="export_toast_none">Selecione pelo menos um calendário</string>
+    <string name="export_ready">Pronto para compartilhar %1$d arquivo(s)</string>
+    <string name="export_failed">Falha na exportação</string>
+    <string name="export_busy">Exportando…</string>
+    <string name="export_action">Exportar e compartilhar</string>
+
+    <!-- Appearance -->
+    <string name="appearance_brand_hint">Escolha uma cor de marca. O app cria tons mais claros e mais escuros a partir dela.</string>
+    <string name="appearance_brand_color">Cor da marca</string>
+    <string name="appearance_light_tones">Tons claros</string>
+    <string name="appearance_dark_tones">Tons escuros</string>
+    <string name="appearance_channel_r">R</string>
+    <string name="appearance_channel_g">G</string>
+    <string name="appearance_channel_b">B</string>
+    <string name="appearance_font">Fonte</string>
+    <string name="appearance_font_hint">Use as fontes do TaskDav ou a fonte do sistema do telefone (incluindo qualquer fonte personalizada definida nas configurações do Android).</string>
+    <string name="appearance_date_format">Formato de data</string>
+    <string name="appearance_date_format_hint">As datas usam dia/mês/ano por padrão (28/09/2026). Mude aqui se preferir mês/dia.</string>
+    <string name="appearance_calendar_view">Visualização padrão do calendário</string>
+    <string name="date_order_system">Padrão do telefone</string>
+    <string name="date_order_dmy">Dia / mês / ano</string>
+    <string name="date_order_mdy">Mês / dia / ano</string>
+    <string name="font_app">Fontes do app</string>
+    <string name="font_app_subtitle">Fraunces &amp; Manrope</string>
+    <string name="font_system">Fonte do telefone</string>
+    <string name="font_system_subtitle">Usar a fonte do sistema</string>
+    <string name="calendar_view_daily">Visualização diária</string>
+    <string name="calendar_view_weekly">Visualização semanal</string>
+    <string name="calendar_view_monthly">Visualização mensal</string>
+    <string name="calendar_view_monthly_daily">Visualização mensal e diária</string>
+    <string name="calendar_view_yearly">Visualização anual</string>
+    <string name="calendar_view_event_list">Lista simples de eventos</string>
+
+    <!-- Home -->
+    <string name="home_greeting_morning">Bom dia</string>
+    <string name="home_greeting_afternoon">Boa tarde</string>
+    <string name="home_greeting_evening">Boa noite</string>
+    <string name="home_greeting_hello">Olá</string>
+    <string name="home_stats_open">%1$d abertas</string>
+    <string name="home_stats_late">%1$d atrasadas</string>
+    <string name="home_chip_overdue">%1$d atrasada(s)</string>
+    <string name="home_chip_due_today">%1$d vence hoje</string>
+    <string name="home_chip_events">%1$d eventos</string>
+    <string name="home_chip_notes">%1$d notas</string>
+    <string name="home_section_needs_attention">Precisa de atenção</string>
+    <string name="home_section_today">Hoje</string>
+    <string name="home_section_this_week">Esta semana</string>
+    <string name="home_section_coming_up">Em breve</string>
+    <string name="home_section_notes">Notas</string>
+    <string name="home_action_calendar">Calendário</string>
+    <string name="home_empty_clear_day">Dia livre.</string>
+    <string name="home_empty_nothing_this_week">Nada mais esta semana.</string>
+    <string name="home_empty_no_notes">Nenhuma nota ainda.</string>
+    <string name="home_meta_event">Evento</string>
+    <string name="home_meta_task">Tarefa</string>
+    <string name="home_trailing_due">Prazo</string>
+
+    <!-- Calendar -->
+    <string name="calendar_title">Calendário</string>
+    <string name="calendar_new_event">Novo evento</string>
+    <string name="calendar_edit_event">Editar evento</string>
+    <string name="calendar_cd_view">Visualização do calendário</string>
+    <string name="calendar_syncing">Sincronizando calendário…</string>
+    <string name="calendar_section_this_week">Esta semana</string>
+    <string name="calendar_section_all_events">Todos os eventos</string>
+    <string name="calendar_empty_week">Nenhum evento esta semana.</string>
+    <string name="calendar_empty_list">Nenhum evento. Sincronize ou toque em + para adicionar.</string>
+    <string name="calendar_empty_day">Nenhum evento neste dia. Sincronize ou toque em + para adicionar.</string>
+    <string name="calendar_month_hint">Toque em um dia para ver seus eventos.</string>
+    <string name="calendar_cd_prev_week">Semana anterior</string>
+    <string name="calendar_cd_next_week">Próxima semana</string>
+    <string name="calendar_cd_prev_day">Dia anterior</string>
+    <string name="calendar_cd_next_day">Próximo dia</string>
+    <string name="calendar_cd_prev_month">Mês anterior</string>
+    <string name="calendar_cd_next_month">Próximo mês</string>
+    <string name="calendar_cd_prev_year">Ano anterior</string>
+    <string name="calendar_cd_next_year">Próximo ano</string>
+    <string name="calendar_cd_add_event">Adicionar evento</string>
+    <string name="calendar_open_task">Abrir tarefa</string>
+    <string name="calendar_linked_task">Tarefa: %1$s</string>
+    <string name="calendar_view_picker_title">Visualização do calendário</string>
+    <string name="calendar_untitled_event">Evento</string>
+    <string name="calendar_error_no_calendar">Nenhum calendário disponível. Configure a Sincronização primeiro.</string>
+    <string name="calendar_error_pick_calendar">Escolha um calendário</string>
+    <string name="calendar_error_end_after_start">O fim deve ser depois do início</string>
+    <string name="event_editor_title">Título</string>
+    <string name="event_editor_description">Descrição</string>
+    <string name="event_editor_calendar">Calendário</string>
+    <string name="event_editor_when">Quando</string>
+    <string name="event_editor_starts">Início</string>
+    <string name="event_editor_ends">Fim</string>
+    <string name="event_editor_repeat">Repetir</string>
+    <string name="event_editor_repeat_never">Nunca</string>
+    <string name="event_editor_repeat_weekly">Semanal</string>
+    <string name="event_editor_repeat_biweekly">A cada 2 semanas</string>
+    <string name="event_editor_repeat_n_weeks">A cada N semanas</string>
+    <string name="event_editor_repeat_monthly">Mensal</string>
+    <string name="event_editor_repeat_yearly">Anual</string>
+    <string name="event_editor_repeat_custom">Personalizado</string>
+    <string name="event_editor_repeat_every_weeks">Repetir a cada (semanas)</string>
+    <string name="event_editor_clear_custom_rule">Limpar regra personalizada</string>
+    <string name="event_editor_ends_never">Nunca</string>
+    <string name="event_editor_ends_after_n">Após N vezes</string>
+    <string name="event_editor_occurrences">Número de ocorrências</string>
+    <string name="event_editor_location">Local</string>
+    <string name="event_editor_location_label">Local ou link da reunião</string>
+    <string name="event_editor_location_placeholder">Endereço, Meet, Zoom…</string>
+    <string name="event_editor_delete">Excluir evento</string>
+    <string name="event_delete_title">Excluir evento?</string>
+    <string name="event_delete_body">Isso remove o evento permanentemente do app e do servidor.</string>
+
+    <!-- Tasks -->
+    <string name="tasks_title">Tarefas</string>
+    <string name="tasks_new">Nova tarefa</string>
+    <string name="tasks_empty_title">Nenhuma tarefa ainda</string>
+    <string name="tasks_empty_body">Crie uma tarefa para começar.</string>
+    <string name="tasks_syncing">Sincronizando tarefas e calendários…</string>
+    <string name="tasks_cd_hide_completed">Ocultar concluídas</string>
+    <string name="tasks_cd_show_completed">Mostrar concluídas</string>
+    <string name="tasks_cd_delete">Excluir tarefa</string>
+    <string name="tasks_cd_expand_category">Expandir categoria</string>
+    <string name="tasks_cd_collapse_category">Recolher categoria</string>
+    <string name="tasks_cd_linked_calendar">Item de calendário vinculado</string>
+    <string name="tasks_cd_add_in_category">Adicionar tarefa na categoria</string>
+    <string name="tasks_cd_add_subtask">Adicionar subtarefa</string>
+    <string name="tasks_cd_drag">Arraste para reordenar ou aninhar</string>
+    <string name="tasks_meta_category">Categoria</string>
+    <string name="tasks_meta_done">Concluída</string>
+    <string name="tasks_meta_done_at">Concluída · %1$s</string>
+    <string name="tasks_meta_started">Iniciada</string>
+    <string name="tasks_meta_due">Prazo %1$s</string>
+    <string name="tasks_meta_linked_event">evento vinculado</string>
+    <string name="tasks_meta_count_hidden">%1$d ocultas</string>
+    <string name="tasks_meta_count_tasks">%1$d tarefas</string>
+    <string name="tasks_meta_count_sub">%1$d sub</string>
+    <string name="tasks_delete_title_task">Excluir tarefa?</string>
+    <string name="tasks_delete_title_category">Excluir categoria?</string>
+    <string name="tasks_delete_body_category">Isso remove permanentemente a categoria e suas tarefas aninhadas do app e do servidor.</string>
+    <string name="tasks_delete_body_task">Isso remove permanentemente \"%1$s\" do app e do servidor.</string>
+
+    <!-- Notes -->
+    <string name="notes_title">Notas</string>
+    <string name="notes_new">Nova nota</string>
+    <string name="notes_edit">Editar nota</string>
+    <string name="notes_empty_title">Nenhuma nota ainda</string>
+    <string name="notes_empty_body">Sincronize ou adicione uma nota para começar.</string>
+    <string name="notes_syncing">Sincronizando notas…</string>
+    <string name="notes_cd_delete">Excluir nota</string>
+    <string name="notes_field_title">Título</string>
+    <string name="notes_field_details">Detalhes</string>
+    <string name="notes_field_collection">Coleção de notas</string>
+    <string name="notes_delete_title">Excluir nota?</string>
+    <string name="notes_delete_body">Isso remove permanentemente \"%1$s\" do app e do servidor.</string>
+    <string name="notes_error_not_found">Nota não encontrada</string>
+
+    <!-- Editor -->
+    <string name="editor_new_task">Nova tarefa</string>
+    <string name="editor_new_category">Nova categoria</string>
+    <string name="editor_edit_task">Editar tarefa</string>
+    <string name="editor_edit_category">Editar categoria</string>
+    <string name="editor_type">Tipo</string>
+    <string name="editor_type_task">Tarefa</string>
+    <string name="editor_type_category">Categoria</string>
+    <string name="editor_type_hint_category">Categorias agrupam tarefas. Itens aninhados permanecem como tarefas dentro desta categoria.</string>
+    <string name="editor_type_hint_task">Mude para Categoria para usar isto como pasta de outras tarefas.</string>
+    <string name="editor_field_title">Título</string>
+    <string name="editor_field_category_name">Nome da categoria</string>
+    <string name="editor_field_details">Detalhes</string>
+    <string name="editor_field_task_list">Lista de tarefas</string>
+    <string name="editor_priority">Prioridade: %1$d</string>
+    <string name="editor_due">Prazo</string>
+    <string name="editor_due_datetime">Data e hora de prazo</string>
+    <string name="editor_clear_due">Limpar prazo</string>
+    <string name="editor_no_due">Sem prazo</string>
+    <string name="editor_set_due">Definir prazo</string>
+    <string name="editor_calendar_link">Vínculo de calendário</string>
+    <string name="editor_linked_event_fallback">Evento de calendário vinculado</string>
+    <string name="editor_unlink">Desvincular</string>
+    <string name="editor_link_existing">Vincular existente</string>
+    <string name="editor_create_event">Criar evento</string>
+    <string name="editor_save_task">Salvar tarefa</string>
+    <string name="editor_save_category">Salvar categoria</string>
+    <string name="editor_link_picker_title">Vincular um evento do calendário</string>
+    <string name="editor_link_picker_empty">Nenhum evento de calendário sincronizado ainda. Ative um calendário com suporte a eventos e sincronize.</string>
+    <string name="editor_create_event_title">Criar evento no calendário</string>
+    <string name="editor_create_event_body">Cria um evento de calendário na mesma lista desta tarefa, para que apareça nos seus apps de calendário.</string>
+    <string name="editor_create_event_body_named">Cria um evento de calendário na mesma lista desta tarefa (%1$s), para que apareça nos seus apps de calendário.</string>
+    <string name="editor_event_title">Título</string>
+    <string name="editor_event_starts">Início</string>
+    <string name="editor_event_ends">Fim</string>
+    <string name="editor_event_location">Local</string>
+    <string name="editor_create_and_link">Criar e vincular</string>
+    <string name="editor_update_event_title">Atualizar evento do calendário</string>
+    <string name="editor_error_not_found">Tarefa não encontrada</string>
+    <string name="editor_error_end_after_start">O fim do evento deve ser depois do início</string>
+
+    <!-- Task detail -->
+    <string name="task_detail_title">Tarefa</string>
+    <string name="task_detail_category">Categoria</string>
+    <string name="task_detail_not_found">Tarefa não encontrada</string>
+    <string name="task_detail_status_done">Concluída</string>
+    <string name="task_detail_status_started">Iniciada</string>
+    <string name="task_detail_status_needs_action">Precisa de ação</string>
+    <string name="task_detail_label_task_list">Lista de tarefas</string>
+    <string name="task_detail_label_tags">Etiquetas</string>
+    <string name="task_detail_label_priority">Prioridade</string>
+    <string name="task_detail_subtasks">Subtarefas (%1$d)</string>
+    <string name="task_detail_tasks_in_category">Tarefas (%1$d)</string>
+    <string name="task_detail_label_due">Prazo</string>
+    <string name="task_detail_calendar">Calendário</string>
+    <string name="task_detail_calendar_missing">Os detalhes do calendário estão ausentes localmente. Abra Editar para vincular novamente ou criar o evento de novo.</string>
+    <string name="task_detail_label_started">Iniciada</string>
+    <string name="task_detail_label_ended">Encerrada</string>
+    <string name="task_detail_start">Iniciar tarefa</string>
+    <string name="task_detail_restart">Reiniciar</string>
+    <string name="task_detail_end">Encerrar tarefa</string>
+    <string name="task_detail_convert_to_task">Converter em tarefa</string>
+    <string name="task_detail_convert_to_category">Converter em categoria</string>
+    <string name="task_detail_delete_task">Excluir tarefa</string>
+    <string name="task_detail_delete_category">Excluir categoria</string>
+    <string name="task_detail_delete_title_task">Excluir tarefa?</string>
+    <string name="task_detail_delete_title_category">Excluir categoria?</string>
+    <string name="task_detail_delete_body_task">Isso remove permanentemente a tarefa do app e do servidor.</string>
+    <string name="task_detail_delete_body_category">Isso remove permanentemente a categoria e suas tarefas aninhadas do app e do servidor.</string>
+    <string name="task_detail_meta_linked_event">evento vinculado</string>
+    <string name="task_detail_error_end_after_start">O fim do evento deve ser depois do início</string>
+
+    <!-- Setup -->
+    <string name="setup_subtitle">Conecte-se ao Radicale via CalDAV. Funciona junto com o DAVx⁵ no mesmo servidor.</string>
+    <string name="setup_collections_hint">Ative listas com tarefas (VTODO). Calendários que suportam eventos são usados para vínculos opcionais.</string>
+    <string name="setup_continue">Continuar para as tarefas</string>
+
+    <!-- Event link actions -->
+    <string name="link_open_maps">Abrir no Maps</string>
+    <string name="link_join_meet">Entrar no Meet</string>
+    <string name="link_open_hangouts">Abrir Hangouts</string>
+    <string name="link_join_zoom">Entrar no Zoom</string>
+    <string name="link_join_teams">Entrar no Teams</string>
+    <string name="link_join_webex">Entrar no Webex</string>
+    <string name="link_open_url">Abrir link</string>
+
+    <!-- Widget chrome -->
+    <string name="widget_title_tasks">Tarefas</string>
+    <string name="widget_title_notes">Notas</string>
+    <string name="widget_subtitle_today">Hoje</string>
+    <string name="widget_subtitle_open">%1$d abertas</string>
+    <string name="widget_subtitle_recent">%1$d recentes</string>
+    <string name="widget_empty_tasks">Nenhuma tarefa em aberto.</string>
+    <string name="widget_empty_notes">Nenhuma nota ainda.</string>
+    <string name="widget_empty_events">Nenhum evento.</string>
+    <string name="widget_empty_events_week">Nenhum evento esta semana.</string>
+    <string name="widget_empty_events_month">Nenhum evento neste mês.</string>
+    <string name="widget_subtitle_this_week">Esta semana</string>
+    <string name="widget_subtitle_this_month">Este mês</string>
+    <string name="widget_fallback_event">Evento</string>
+    <string name="widget_fallback_task">Tarefa</string>
+    <string name="widget_fallback_note">Nota</string>
+    <string name="widget_overdue_prefix">Atrasada · %1$s</string>
+</resources>
