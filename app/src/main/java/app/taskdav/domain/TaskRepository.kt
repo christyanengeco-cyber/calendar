@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import app.taskdav.calendar.SystemCalendarImport
+import app.taskdav.reminder.Reminders
 import app.taskdav.calendar.SystemCalendarMirror
 import app.taskdav.calendar.TaskDavCalendarAccount
 import app.taskdav.caldav.IcalMapper
@@ -167,7 +168,7 @@ class TaskRepository(
         if (isCalDavMode()) {
             parts += syncEngine.syncAll(mode).message
         }
-        if (accountStore.phoneCalendarImportEnabled()) {
+        if (hasPhoneCalendarReadPermission()) {
             val count = importPhoneCalendarEvents()
             parts += "Phone calendar: $count events"
         }
@@ -230,6 +231,31 @@ class TaskRepository(
     companion object {
         const val LOCAL_COLLECTION_HREF = "local://on-device/"
         const val PHONE_COLLECTION_HREF = "local://phone-calendar/"
+        const val COMPLETED_RETENTION_MS = 24 * 60 * 60 * 1000L
+    }
+
+    /** Completed tasks stay visible for one day, then are deleted (unless they still have active subtasks). */
+    suspend fun purgeCompletedTasks(now: Long = System.currentTimeMillis()) {
+        val cutoff = now - COMPLETED_RETENTION_MS
+        val all = db.tasks().getActive()
+        val completed = all.filter {
+            TaskTreeBuilder.isCompleted(it) && (it.completedMillis ?: it.updatedAt) < cutoff
+        }
+        if (completed.isEmpty()) return
+        val completedIds = completed.map { it.id }.toSet()
+        val keepUids = mutableSetOf<String>()
+        val byUid = all.associateBy { it.uid }
+        for (task in all) {
+            if (task.id in completedIds) continue
+            var parent = task.parentUid
+            while (parent != null) {
+                keepUids += parent
+                parent = byUid[parent]?.parentUid
+            }
+        }
+        for (task in completed) {
+            if (task.uid !in keepUids) deleteTask(task.id)
+        }
     }
 
     suspend fun countPendingUploads(): Int {
@@ -276,6 +302,11 @@ class TaskRepository(
             parentUid = state.parentUid?.takeIf { it.isNotBlank() },
             linkedEventUid = state.linkedEventUid?.takeIf { it.isNotBlank() },
             isCategory = state.isCategory,
+            colorArgb = state.colorArgb,
+            reminderMillis = null,
+            reminderOffsets = Reminders.encodeOffsets(state.reminderOffsets),
+            repeatTotal = state.repeatTotal?.takeIf { it > 1 },
+            repeatDone = existing?.repeatDone ?: 0,
             sortOrder = existing?.sortOrder
                 ?: nextSortOrder(state.parentUid?.takeIf { it.isNotBlank() }, state.collectionId),
             // Always rebuild ICS from structured fields on next push
@@ -285,11 +316,41 @@ class TaskRepository(
             updatedAt = now,
         )
         return if (existing == null) {
-            db.tasks().upsert(entity)
+            val id = db.tasks().upsert(entity)
+            db.tasks().getById(id)?.let { syncTaskReminder(it) }
+            id
         } else {
             db.tasks().upsert(entity.copy(id = existing.id))
+            db.tasks().getById(existing.id)?.let { syncTaskReminder(it) }
             existing.id
         }
+    }
+
+    private fun syncTaskReminder(task: TaskEntity) {
+        val offsets = if (TaskTreeBuilder.isCompleted(task) || task.isCategory) {
+            emptyList()
+        } else {
+            Reminders.offsetsOf(task.reminderOffsets, task.reminderMillis, task.dueMillis)
+        }
+        Reminders.syncOffsets(
+            context = appContext,
+            id = task.id,
+            isEvent = false,
+            offsets = offsets,
+            baseMillis = task.dueMillis,
+            title = task.summary,
+        )
+    }
+
+    private fun syncEventReminder(event: EventEntity) {
+        Reminders.syncOffsets(
+            context = appContext,
+            id = event.id,
+            isEvent = true,
+            offsets = Reminders.offsetsOf(event.reminderOffsets, event.reminderMillis, event.dtStartMillis),
+            baseMillis = event.dtStartMillis,
+            title = event.summary,
+        )
     }
 
     /**
@@ -299,11 +360,13 @@ class TaskRepository(
         db.withTransaction {
             val now = System.currentTimeMillis()
             val counters = mutableMapOf<String?, Int>()
+            val seen = mutableSetOf<Long>()
             for (node in flat) {
                 val parent = node.task.parentUid
                 val order = counters.getOrDefault(parent, 0)
                 counters[parent] = order + 1
                 val existing = db.tasks().getById(node.task.id) ?: continue
+                seen += existing.id
                 if (existing.sortOrder != order || existing.parentUid != parent) {
                     db.tasks().update(
                         existing.copy(
@@ -316,7 +379,22 @@ class TaskRepository(
                     )
                 }
             }
+            // Hidden siblings (collapsed categories, filters) keep old sortOrder and
+            // would collide with the renumbered ones; append them after the visible.
+            val hiddenByParent = db.tasks().getActive()
+                .filter { it.id !in seen }
+                .groupBy { it.parentUid }
+            for ((parent, siblings) in hiddenByParent) {
+                var next = counters.getOrDefault(parent, 0)
+                for (task in siblings.sortedWith(compareBy({ it.sortOrder }, { it.summary.lowercase() }))) {
+                    if (task.sortOrder != next) {
+                        db.tasks().update(task.copy(sortOrder = next))
+                    }
+                    next++
+                }
+            }
         }
+        (appContext.applicationContext as? app.taskdav.TaskDavApp)?.notifyWidgetsChanged()
     }
 
     private suspend fun nextSortOrder(parentUid: String?, collectionId: Long): Int {
@@ -330,16 +408,25 @@ class TaskRepository(
         val task = db.tasks().getById(taskId) ?: return
         val completed = TaskTreeBuilder.isCompleted(task)
         val now = System.currentTimeMillis()
-        val updated = if (completed) {
-            task.copy(
+        val remaining = TaskTreeBuilder.repeatRemaining(task)
+        val updated = when {
+            completed -> task.copy(
+                status = "NEEDS-ACTION",
+                percentComplete = 0,
+                completedMillis = null,
+                repeatDone = task.repeatTotal?.let { (it - 1).coerceAtLeast(0) } ?: task.repeatDone,
+                dirty = true,
+                updatedAt = now,
+            )
+            remaining != null && remaining > 1 -> task.copy(
+                repeatDone = task.repeatDone + 1,
                 status = "NEEDS-ACTION",
                 percentComplete = 0,
                 completedMillis = null,
                 dirty = true,
                 updatedAt = now,
             )
-        } else {
-            task.copy(
+            else -> task.copy(
                 status = "COMPLETED",
                 percentComplete = 100,
                 completedMillis = now,
@@ -348,6 +435,7 @@ class TaskRepository(
             )
         }
         db.tasks().update(updated)
+        syncTaskReminder(updated)
         (appContext.applicationContext as? app.taskdav.TaskDavApp)?.notifyWidgetsChanged()
     }
 
@@ -376,33 +464,34 @@ class TaskRepository(
         if (!task.parentUid.isNullOrBlank()) return
         if (task.isCategory == isCategory) return
         val now = System.currentTimeMillis()
-        db.tasks().update(
-            task.copy(
-                isCategory = isCategory,
-                dueMillis = if (isCategory) null else task.dueMillis,
-                priority = if (isCategory) 0 else task.priority,
-                linkedEventUid = if (isCategory) null else task.linkedEventUid,
-                icsRaw = null,
-                dirty = true,
-                updatedAt = now,
-            ),
+        val updated = task.copy(
+            isCategory = isCategory,
+            dueMillis = if (isCategory) null else task.dueMillis,
+            priority = if (isCategory) 0 else task.priority,
+            linkedEventUid = if (isCategory) null else task.linkedEventUid,
+            icsRaw = null,
+            dirty = true,
+            updatedAt = now,
         )
+        db.tasks().update(updated)
+        syncTaskReminder(updated)
     }
 
     suspend fun endTask(taskId: Long) {
         val task = db.tasks().getById(taskId) ?: return
         if (task.isCategory) return
         val now = System.currentTimeMillis()
-        db.tasks().update(
-            task.copy(
-                status = "COMPLETED",
-                percentComplete = 100,
-                completedMillis = now,
-                dtStartMillis = task.dtStartMillis ?: now,
-                dirty = true,
-                updatedAt = now,
-            ),
+        val updated = task.copy(
+            status = "COMPLETED",
+            percentComplete = 100,
+            completedMillis = now,
+            dtStartMillis = task.dtStartMillis ?: now,
+            dirty = true,
+            updatedAt = now,
         )
+        db.tasks().update(updated)
+        syncTaskReminder(updated)
+        (appContext.applicationContext as? app.taskdav.TaskDavApp)?.notifyWidgetsChanged()
     }
 
     fun observeTask(id: Long): Flow<TaskEntity?> = db.tasks().observeById(id)
@@ -420,12 +509,14 @@ class TaskRepository(
         }
         val now = System.currentTimeMillis()
         for (t in toDelete) {
+            Reminders.cancel(appContext, t.id, isEvent = false)
             if (t.href.isNullOrBlank()) {
                 db.tasks().deleteById(t.id)
             } else {
                 db.tasks().update(t.copy(deleted = true, dirty = true, updatedAt = now))
             }
         }
+        (appContext.applicationContext as? app.taskdav.TaskDavApp)?.notifyWidgetsChanged()
     }
 
     suspend fun linkEvent(taskId: Long, eventUid: String?) {
@@ -446,6 +537,7 @@ class TaskRepository(
         startMillis: Long,
         endMillis: Long,
         location: String? = null,
+        colorArgb: Int? = null,
     ): String {
         val task = db.tasks().getById(taskId) ?: throw IllegalStateException("Task missing")
         val uid = IcalMapper.newUid()
@@ -460,6 +552,7 @@ class TaskRepository(
             dtStartMillis = startMillis,
             dtEndMillis = endMillis,
             allDay = false,
+            colorArgb = colorArgb,
             icsRaw = null,
             dirty = true,
             deleted = false,
@@ -507,9 +600,6 @@ class TaskRepository(
     suspend fun publishToPhoneCalendar(): PublishResult = withContext(Dispatchers.IO) {
         val mirror = systemCalendarMirror
             ?: return@withContext PublishResult(0, "Phone calendar unavailable.")
-        if (!accountStore.phoneCalendarMirrorEnabled()) {
-            return@withContext PublishResult(0, "Publishing is off.")
-        }
         if (!mirror.hasPermission()) {
             return@withContext PublishResult(0, "Calendar permission required.")
         }
@@ -556,9 +646,7 @@ class TaskRepository(
      */
     suspend fun importPhoneCalendarEvents(): Int = withContext(Dispatchers.IO) {
         val importer = systemCalendarImport ?: return@withContext 0
-        if (!accountStore.phoneCalendarImportEnabled() || !importer.hasReadPermission()) {
-            return@withContext 0
-        }
+        if (!importer.hasReadPermission()) return@withContext 0
         val collectionId = ensurePhoneCalendarCollection()
         val remote = importer.queryEvents()
         val keepUids = mutableListOf<String>()
@@ -588,6 +676,10 @@ class TaskRepository(
                 allDay = sys.allDay,
                 rrule = sys.rrule,
                 systemEventId = sys.systemEventId,
+                colorArgb = existing?.colorArgb,
+                reminderMillis = existing?.reminderMillis,
+                reminderOffsets = existing?.reminderOffsets,
+                exdates = existing?.exdates,
                 icsRaw = null,
                 dirty = false,
                 deleted = false,
@@ -626,7 +718,7 @@ class TaskRepository(
             return
         }
         val mirror = systemCalendarMirror ?: return
-        if (!accountStore.phoneCalendarMirrorEnabled() || !mirror.hasPermission()) return
+        if (!mirror.hasPermission()) return
         val sysId = runCatching { mirror.upsertEvent(event) }.getOrNull() ?: return
         if (event.systemEventId != sysId) {
             db.events().update(event.copy(systemEventId = sysId))
@@ -673,6 +765,10 @@ class TaskRepository(
         rrule: String? = null,
         updateRrule: Boolean = false,
         collectionId: Long? = null,
+        colorArgb: Int? = null,
+        updateColor: Boolean = false,
+        reminderOffsets: List<Long>? = null,
+        updateReminder: Boolean = false,
     ) {
         val existing = db.events().getByUid(uid) ?: throw IllegalStateException("Event missing")
         val targetCollectionId = collectionId?.takeIf { it > 0L } ?: existing.collectionId
@@ -685,6 +781,13 @@ class TaskRepository(
             dtStartMillis = startMillis,
             dtEndMillis = endMillis,
             rrule = if (updateRrule) rrule?.trim()?.ifBlank { null } else existing.rrule,
+            colorArgb = if (updateColor) colorArgb else existing.colorArgb,
+            reminderMillis = if (updateReminder) null else existing.reminderMillis,
+            reminderOffsets = if (updateReminder) {
+                Reminders.encodeOffsets(reminderOffsets)
+            } else {
+                existing.reminderOffsets
+            },
             // Moving calendars forces a fresh upload URL on the next push.
             href = if (moved) null else existing.href,
             etag = if (moved) null else existing.etag,
@@ -693,6 +796,7 @@ class TaskRepository(
             updatedAt = System.currentTimeMillis(),
         )
         db.events().update(updated)
+        syncEventReminder(updated)
         mirrorEvent(updated)
     }
 
@@ -704,13 +808,20 @@ class TaskRepository(
         location: String? = null,
         description: String? = null,
         rrule: String? = null,
+        colorArgb: Int? = null,
+        reminderOffsets: List<Long>? = null,
     ): String {
         val uid = IcalMapper.newUid()
+        val targetCollectionId = if (isPhoneImportedCollection(collectionId)) {
+            ensureLocalWorkspace()
+        } else {
+            collectionId
+        }
         val entity = EventEntity(
             uid = uid,
             href = null,
             etag = null,
-            collectionId = collectionId,
+            collectionId = targetCollectionId,
             summary = summary.trim().ifBlank { "Untitled" },
             description = description?.trim()?.ifBlank { null },
             location = location?.trim()?.ifBlank { null },
@@ -718,18 +829,58 @@ class TaskRepository(
             dtEndMillis = endMillis,
             allDay = false,
             rrule = rrule?.trim()?.ifBlank { null },
+            colorArgb = colorArgb,
+            reminderOffsets = Reminders.encodeOffsets(reminderOffsets),
             icsRaw = null,
             dirty = true,
             deleted = false,
         )
         val id = db.events().upsert(entity)
         val stored = entity.copy(id = id)
+        syncEventReminder(stored)
         mirrorEvent(stored)
         return uid
     }
 
+    /** Drops one occurrence of a recurring event (local EXDATE). */
+    suspend fun excludeOccurrence(uid: String, occurrenceMillis: Long) {
+        val event = db.events().getByUid(uid) ?: return
+        val exdates = EventRecurrence.exdatesOf(event) + occurrenceMillis
+        val updated = event.copy(
+            exdates = exdates.sorted().joinToString(","),
+            icsRaw = null,
+            dirty = true,
+            updatedAt = System.currentTimeMillis(),
+        )
+        db.events().update(updated)
+        mirrorEvent(updated)
+    }
+
+    /** Ends a recurring event before [occurrenceMillis] (sets UNTIL on the RRULE). */
+    suspend fun truncateRecurrenceBefore(uid: String, occurrenceMillis: Long) {
+        val event = db.events().getByUid(uid) ?: return
+        val rrule = event.rrule?.takeIf { it.isNotBlank() } ?: return
+        val previous = EventRecurrence.previousOccurrence(event, occurrenceMillis)
+        if (previous == null) {
+            deleteEvent(event.id)
+            return
+        }
+        val updated = event.copy(
+            rrule = EventRecurrence.withUntil(
+                rrule,
+                EventRecurrence.untilToken(previous, event.allDay),
+            ),
+            icsRaw = null,
+            dirty = true,
+            updatedAt = System.currentTimeMillis(),
+        )
+        db.events().update(updated)
+        mirrorEvent(updated)
+    }
+
     suspend fun deleteEvent(eventId: Long) {
         val event = db.events().getById(eventId) ?: return
+        Reminders.cancel(appContext, event.id, isEvent = true)
         unmirrorEvent(event)
         // Unlink tasks that pointed at this event
         val linked = db.tasks().getActive().filter {

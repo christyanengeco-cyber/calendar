@@ -280,7 +280,7 @@ private fun TimedEventBlock(
     height: Dp,
     onClick: () -> Unit,
 ) {
-    val color = collectionColorOrDefault(item.collection?.colorArgb)
+    val color = collectionColorOrDefault(item.event.colorArgb ?: item.collection?.colorArgb)
     val context = LocalContext.current
     val start = item.event.dtStartMillis
     val end = item.event.dtEndMillis
@@ -336,7 +336,7 @@ private fun TimedEventBlock(
 
 @Composable
 private fun AllDayEventChip(item: CalendarDayItem, onClick: () -> Unit) {
-    val color = collectionColorOrDefault(item.collection?.colorArgb)
+    val color = collectionColorOrDefault(item.event.colorArgb ?: item.collection?.colorArgb)
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(8.dp),

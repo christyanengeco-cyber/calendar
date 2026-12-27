@@ -247,9 +247,6 @@ fun LanguageChipRow(
 ) {
     val options = listOf(
         LanguagePreference.SYSTEM to R.string.language_system,
-        LanguagePreference.ENGLISH to R.string.language_english,
-        LanguagePreference.SPANISH to R.string.language_spanish,
-        LanguagePreference.ITALIAN to R.string.language_italian,
         LanguagePreference.PORTUGUESE to R.string.language_portuguese,
     )
     Column(

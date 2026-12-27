@@ -1,5 +1,7 @@
 package app.taskdav.ui.settings
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -75,6 +78,9 @@ fun AppearanceSettingsScreen(
     )
     val calendarViewId by app.appearanceStore.calendarViewMode.collectAsStateWithLifecycle(
         initialValue = AppearanceStore.DEFAULT_CALENDAR_VIEW,
+    )
+    val widgetSpacing by app.appearanceStore.widgetTaskSpacing.collectAsStateWithLifecycle(
+        initialValue = AppearanceStore.DEFAULT_WIDGET_TASK_SPACING,
     )
     val scope = rememberCoroutineScope()
 
@@ -235,6 +241,32 @@ fun AppearanceSettingsScreen(
                         onValueChange = { blue = it },
                         onValueChangeFinished = { persistSeed() },
                     )
+                }
+            }
+
+            item {
+                Text(
+                    stringResource(R.string.appearance_widget_spacing),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(0, 2, 4, 6, 8, 12).forEach { value ->
+                        FilterChip(
+                            selected = widgetSpacing == value,
+                            onClick = {
+                                scope.launch { app.appearanceStore.setWidgetTaskSpacing(value) }
+                            },
+                            label = { Text("$value dp") },
+                        )
+                    }
                 }
             }
 

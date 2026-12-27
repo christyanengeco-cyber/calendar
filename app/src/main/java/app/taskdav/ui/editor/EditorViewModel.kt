@@ -8,6 +8,7 @@ import app.taskdav.R
 import app.taskdav.caldav.IcalMapper
 import app.taskdav.data.CollectionEntity
 import app.taskdav.data.EventEntity
+import app.taskdav.reminder.Reminders
 import app.taskdav.domain.TaskEditorState
 import app.taskdav.domain.TaskRepository
 import app.taskdav.sync.CalDavSyncWorker
@@ -35,6 +36,7 @@ data class EditorUiState(
     val eventCollectionId: Long? = null,
     val eventLocation: String = "",
     val eventSummary: String = "",
+    val reminderOffsets: Set<Long> = emptySet(),
     val saved: Boolean = false,
 )
 
@@ -97,8 +99,20 @@ class EditorViewModel(
                         linkedEventUid = linked?.uid ?: task.linkedEventUid,
                         linkedEvent = linked,
                         isCategory = task.isCategory,
+                        colorArgb = task.colorArgb,
+                        reminderOffsets = Reminders.offsetsOf(
+                            task.reminderOffsets,
+                            task.reminderMillis,
+                            task.dueMillis,
+                        ).toSet(),
+                        repeatTotal = task.repeatTotal,
                     ),
                     eventCollectionId = defaultEventCollectionId(all, task.collectionId),
+                    reminderOffsets = Reminders.offsetsOf(
+                        task.reminderOffsets,
+                        task.reminderMillis,
+                        task.dueMillis,
+                    ).toSet(),
                     ready = true,
                 )
             }
@@ -139,6 +153,9 @@ class EditorViewModel(
     fun updatePriority(p: Int) = updateEditor { it.copy(priority = p) }
     fun updateDue(millis: Long?) = updateEditor { it.copy(dueMillis = millis) }
     fun updateCategories(categories: String?) = updateEditor { it.copy(categories = categories) }
+    fun updateColor(argb: Int?) = updateEditor { it.copy(colorArgb = argb) }
+    fun updateReminder(offsets: Set<Long>) = _ui.update { it.copy(reminderOffsets = offsets) }
+    fun updateRepeat(times: Int?) = updateEditor { it.copy(repeatTotal = times) }
 
     fun setIsCategory(isCategory: Boolean) {
         updateEditor { editor ->
@@ -237,6 +254,7 @@ class EditorViewModel(
                     startMillis = state.eventStartMillis,
                     endMillis = state.eventEndMillis,
                     location = state.eventLocation,
+                    colorArgb = editor.colorArgb,
                 )
                 val event = repository.getEventByUid(uid)
                 CalDavSyncWorker.enqueueNow(app)
@@ -297,10 +315,11 @@ class EditorViewModel(
             val editor = state.editor ?: return@launch
             if (taskId != null && editor.id == null) return@launch
             val withTag = mergePendingTag(editor, pendingTag)
-            _ui.update { it.copy(editor = withTag, saving = true, error = null) }
+            val withReminder = withTag.copy(reminderOffsets = _ui.value.reminderOffsets)
+            _ui.update { it.copy(editor = withReminder, saving = true, error = null) }
             try {
                 repository.createOrUpdateTask(
-                    withTag.copy(id = withTag.id ?: taskId),
+                    withReminder.copy(id = withReminder.id ?: taskId),
                 )
                 // Dismiss immediately after local write; push must not block the UI.
                 CalDavSyncWorker.enqueueNow(app)

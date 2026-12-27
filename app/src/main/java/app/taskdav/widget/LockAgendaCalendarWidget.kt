@@ -167,6 +167,8 @@ private fun LockAgendaContent(
                             .fillMaxWidth()
                             .padding(vertical = 2.dp),
                     ) {
+                        WidgetItemDot(colorArgb = event.colorArgb, fallback = colors.primary)
+                        Spacer(modifier = GlanceModifier.width(4.dp))
                         Text(
                             text = event.timeLabel,
                             style = TextStyle(

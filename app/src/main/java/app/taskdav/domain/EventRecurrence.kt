@@ -14,9 +14,8 @@ import java.util.concurrent.TimeUnit
 object EventRecurrence {
     enum class Mode {
         NONE,
+        DAILY,
         WEEKLY,
-        EVERY_2_WEEKS,
-        EVERY_N_WEEKS,
         MONTHLY,
         YEARLY,
         /** Keep an RRULE we don't fully model in the simple UI. */
@@ -25,32 +24,19 @@ object EventRecurrence {
 
     data class EditState(
         val mode: Mode = Mode.NONE,
-        val intervalWeeks: Int = 3,
+        /** Repeat every N days/weeks/months/years, depending on [mode]. */
+        val interval: Int = 1,
         val count: Int? = null,
         val otherRrule: String? = null,
     ) {
         fun toRrule(): String? = when (mode) {
             Mode.NONE -> null
-            Mode.WEEKLY -> buildWeekly(1, count)
-            Mode.EVERY_2_WEEKS -> buildWeekly(2, count)
-            Mode.EVERY_N_WEEKS -> buildWeekly(intervalWeeks.coerceAtLeast(1), count)
-            Mode.MONTHLY -> buildSimple("MONTHLY", count = count)
-            Mode.YEARLY -> buildSimple("YEARLY", count = count)
+            Mode.DAILY -> buildSimple("DAILY", interval, count)
+            Mode.WEEKLY -> buildSimple("WEEKLY", interval, count)
+            Mode.MONTHLY -> buildSimple("MONTHLY", interval, count)
+            Mode.YEARLY -> buildSimple("YEARLY", interval, count)
             Mode.OTHER -> otherRrule?.takeIf { it.isNotBlank() }
         }
-
-        fun summaryLabel(): String = when (mode) {
-            Mode.NONE -> "Does not repeat"
-            Mode.WEEKLY -> countLabel("Every week")
-            Mode.EVERY_2_WEEKS -> countLabel("Every 2 weeks")
-            Mode.EVERY_N_WEEKS -> countLabel("Every $intervalWeeks weeks")
-            Mode.MONTHLY -> countLabel("Every month")
-            Mode.YEARLY -> countLabel("Every year")
-            Mode.OTHER -> otherRrule ?: "Custom repeat"
-        }
-
-        private fun countLabel(base: String): String =
-            if (count != null && count > 0) "$base · $count times" else base
     }
 
     fun fromRrule(rrule: String?): EditState {
@@ -69,21 +55,23 @@ object EventRecurrence {
         val hasUntil = parts.containsKey("UNTIL")
         val hasBy = parts.keys.any { it.startsWith("BY") }
         if (!hasUntil && !hasBy) {
-            when (freq) {
-                "WEEKLY" -> return when (interval) {
-                    1 -> EditState(Mode.WEEKLY, intervalWeeks = 1, count = count)
-                    2 -> EditState(Mode.EVERY_2_WEEKS, intervalWeeks = 2, count = count)
-                    else -> EditState(Mode.EVERY_N_WEEKS, intervalWeeks = interval.coerceAtLeast(1), count = count)
-                }
-                "MONTHLY" -> if (interval == 1) return EditState(Mode.MONTHLY, count = count)
-                "YEARLY" -> if (interval == 1) return EditState(Mode.YEARLY, count = count)
+            val mode = when (freq) {
+                "DAILY" -> Mode.DAILY
+                "WEEKLY" -> Mode.WEEKLY
+                "MONTHLY" -> Mode.MONTHLY
+                "YEARLY" -> Mode.YEARLY
+                else -> null
+            }
+            if (mode != null) {
+                return EditState(
+                    mode = mode,
+                    interval = interval.coerceAtLeast(1),
+                    count = count,
+                )
             }
         }
         return EditState(Mode.OTHER, otherRrule = rrule)
     }
-
-    fun buildWeekly(intervalWeeks: Int, count: Int?): String =
-        buildSimple("WEEKLY", interval = intervalWeeks.coerceAtLeast(1), count = count)
 
     fun buildSimple(freq: String, interval: Int = 1, count: Int?): String {
         val safeInterval = interval.coerceAtLeast(1)
@@ -120,8 +108,10 @@ object EventRecurrence {
             val value = if (event.allDay) Value.DATE else Value.DATE_TIME
             @Suppress("DEPRECATION")
             val dates = recur.getDates(seed, periodStart, periodEnd, value)
+            val excluded = exdatesOf(event)
             dates.mapNotNull { date ->
                 val occStart = date.time
+                if (occStart in excluded) return@mapNotNull null
                 val occEnd = occStart + duration
                 if (occStart < rangeEnd && occEnd > rangeStart) {
                     event.copy(dtStartMillis = occStart, dtEndMillis = occEnd)
@@ -142,6 +132,54 @@ object EventRecurrence {
     ): List<EventEntity> =
         events.flatMap { expandInRange(it, rangeStart, rangeEnd, defaultDurationMs) }
             .sortedBy { it.dtStartMillis ?: Long.MAX_VALUE }
+
+    /** Occurrence starts deleted from the series. */
+    fun exdatesOf(event: EventEntity): Set<Long> =
+        event.exdates.orEmpty()
+            .split(',')
+            .mapNotNull { it.trim().toLongOrNull() }
+            .toSet()
+
+    /** Last occurrence that starts before [beforeMillis], or null if none. */
+    fun previousOccurrence(event: EventEntity, beforeMillis: Long): Long? {
+        val start = event.dtStartMillis ?: return null
+        val rrule = event.rrule?.takeIf { it.isNotBlank() } ?: return null
+        return try {
+            val recur = Recur(rrule)
+            val seed = toIcalDate(start, event.allDay)
+            val value = if (event.allDay) Value.DATE else Value.DATE_TIME
+            @Suppress("DEPRECATION")
+            val dates = recur.getDates(
+                seed,
+                seed,
+                toIcalDate(beforeMillis - 1, event.allDay),
+                value,
+            )
+            dates.map { it.time }.filter { it < beforeMillis }.maxOrNull()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** RRULE value for the DATE / DATE-TIME form the event uses. */
+    fun untilToken(millis: Long, allDay: Boolean): String {
+        val pattern = if (allDay) "yyyyMMdd" else "yyyyMMdd'T'HHmmss'Z'"
+        val fmt = java.text.SimpleDateFormat(pattern, java.util.Locale.US)
+        if (!allDay) fmt.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        return fmt.format(java.util.Date(millis))
+    }
+
+    /** Replaces COUNT/UNTIL on [rrule] with the given UNTIL token. */
+    fun withUntil(rrule: String, until: String): String {
+        val kept = rrule.split(';')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .filterNot { part ->
+                val key = part.substringBefore('=').uppercase()
+                key == "UNTIL" || key == "COUNT"
+            }
+        return (kept + "UNTIL=$until").joinToString(";")
+    }
 
     private fun toIcalDate(millis: Long, allDay: Boolean): Date {
         return if (allDay) {

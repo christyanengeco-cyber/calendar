@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -39,11 +40,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.taskdav.R
 import app.taskdav.ui.common.InlineDateTimePicker
 import app.taskdav.ui.common.LinkedCalendarSection
+import app.taskdav.ui.common.ItemColorPicker
+import app.taskdav.ui.common.ReminderPickerDialog
+import app.taskdav.ui.common.ReminderSummaryRow
 import app.taskdav.ui.common.TagsEditor
 import app.taskdav.ui.common.joinCategories
 import app.taskdav.ui.common.parseCategories
@@ -215,6 +220,32 @@ fun EditorScreen(
                 },
             )
 
+            ItemColorPicker(
+                selected = editor.colorArgb,
+                onSelect = viewModel::updateColor,
+            )
+
+            if (!isCategory) {
+                OutlinedTextField(
+                    value = editor.repeatTotal?.toString().orEmpty(),
+                    onValueChange = { raw ->
+                        val digits = raw.filter { it.isDigit() }
+                        viewModel.updateRepeat(
+                            if (digits.isBlank()) null else digits.toIntOrNull()?.coerceIn(2, 999),
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.editor_repeat_times)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                )
+                Text(
+                    stringResource(R.string.editor_repeat_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                )
+            }
+
             if (!isCategory) {
                 val priority = (editor.priority ?: 0).coerceIn(0, 9)
                 Text(
@@ -260,6 +291,34 @@ fun EditorScreen(
                     OutlinedButton(
                         onClick = { viewModel.updateDue(System.currentTimeMillis()) },
                     ) { Text(stringResource(R.string.editor_set_due)) }
+                }
+
+                Text(
+                    stringResource(R.string.quick_add_reminder),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                var showReminder by remember { mutableStateOf(false) }
+                ReminderSummaryRow(
+                    offsets = ui.reminderOffsets,
+                    enabled = editor.dueMillis != null,
+                    onClick = { showReminder = true },
+                )
+                if (showReminder) {
+                    ReminderPickerDialog(
+                        initialOffsets = ui.reminderOffsets,
+                        onDismiss = { showReminder = false },
+                        onConfirm = {
+                            viewModel.updateReminder(it)
+                            showReminder = false
+                        },
+                    )
+                }
+                if (editor.dueMillis == null) {
+                    Text(
+                        stringResource(R.string.editor_reminder_needs_due),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    )
                 }
 
                 Text(stringResource(R.string.editor_calendar_link), style = MaterialTheme.typography.titleMedium)

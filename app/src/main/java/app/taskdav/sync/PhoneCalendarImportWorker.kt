@@ -19,9 +19,6 @@ class PhoneCalendarImportWorker(
     override suspend fun doWork(): Result {
         val app = applicationContext as TaskDavApp
         return try {
-            if (!app.repository.phoneCalendarImportEnabled()) {
-                return Result.success()
-            }
             app.repository.importPhoneCalendarEvents()
             app.notifyWidgetsChanged()
             Result.success()

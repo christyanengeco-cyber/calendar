@@ -92,82 +92,19 @@ fun AccountSettingsScreen(
     val mirrorPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
-        val ok = grants.values.all { it }
+        val ok = grants[Manifest.permission.READ_CALENDAR] == true &&
+            grants[Manifest.permission.WRITE_CALENDAR] == true
         if (ok) {
-            app.repository.setPhoneCalendarMirrorEnabled(true)
             app.notifyPhoneCalendarMirrorChanged()
+            app.notifyPhoneCalendarImportChanged()
             runPublish()
         } else {
-            app.repository.setPhoneCalendarMirrorEnabled(false)
-            app.notifyPhoneCalendarMirrorChanged()
             publishMessage = context.getString(R.string.syncing_permission_denied)
-        }
-    }
-
-    val importPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) { grants ->
-        val ok = grants[Manifest.permission.READ_CALENDAR] == true
-        if (ok) {
-            app.repository.setPhoneCalendarImportEnabled(true)
-            app.notifyPhoneCalendarImportChanged()
-            scope.launch { app.repository.importPhoneCalendarEvents() }
-        } else {
-            app.repository.setPhoneCalendarImportEnabled(false)
-            app.notifyPhoneCalendarImportChanged()
-        }
-    }
-
-    fun setMirror(enabled: Boolean) {
-        if (enabled) {
-            if (app.repository.hasPhoneCalendarPermission() &&
-                app.systemCalendarMirror.hasPermission()
-            ) {
-                app.repository.setPhoneCalendarMirrorEnabled(true)
-                app.notifyPhoneCalendarMirrorChanged()
-                runPublish()
-            } else {
-                mirrorPermissionLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.READ_CALENDAR,
-                        Manifest.permission.WRITE_CALENDAR,
-                    ),
-                )
-            }
-        } else {
-            app.repository.setPhoneCalendarMirrorEnabled(false)
-            app.notifyPhoneCalendarMirrorChanged()
-            scope.launch {
-                app.repository.clearPhoneCalendarMirror()
-                publishMessage = null
-                statusTick += 1
-            }
         }
     }
 
     LaunchedEffect(mirrorEnabled) {
         if (mirrorEnabled) statusTick += 1
-    }
-
-    fun setImport(enabled: Boolean) {
-        if (enabled) {
-            if (app.repository.hasPhoneCalendarReadPermission()) {
-                app.repository.setPhoneCalendarImportEnabled(true)
-                app.notifyPhoneCalendarImportChanged()
-                scope.launch { app.repository.importPhoneCalendarEvents() }
-            } else {
-                importPermissionLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.READ_CALENDAR,
-                        Manifest.permission.WRITE_CALENDAR,
-                    ),
-                )
-            }
-        } else {
-            app.repository.setPhoneCalendarImportEnabled(false)
-            app.notifyPhoneCalendarImportChanged()
-            scope.launch { app.repository.clearPhoneCalendarImport() }
-        }
     }
 
     Scaffold(
@@ -326,41 +263,28 @@ fun AccountSettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
             )
-            Row(
+            Button(
+                onClick = {
+                    if (app.repository.hasPhoneCalendarPermission() &&
+                        app.systemCalendarMirror.hasPermission()
+                    ) {
+                        app.notifyPhoneCalendarMirrorChanged()
+                        app.notifyPhoneCalendarImportChanged()
+                        runPublish()
+                    } else {
+                        mirrorPermissionLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.READ_CALENDAR,
+                                Manifest.permission.WRITE_CALENDAR,
+                            ),
+                        )
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.syncing_import_title))
-                    Text(
-                        stringResource(R.string.syncing_import_body),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                    )
-                }
-                Switch(
-                    checked = importEnabled,
-                    onCheckedChange = { setImport(it) },
-                )
+                Text(stringResource(R.string.syncing_phone_sync_now))
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.syncing_show_in_android))
-                    Text(
-                        stringResource(R.string.syncing_show_in_android_body),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                    )
-                }
-                Switch(
-                    checked = mirrorEnabled,
-                    onCheckedChange = { setMirror(it) },
-                )
-            }
-            if (mirrorEnabled && publishStatus != null) {
+            if (publishStatus != null) {
                 Text(
                     publishStatus.message,
                     style = MaterialTheme.typography.bodySmall,

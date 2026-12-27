@@ -3,6 +3,7 @@ package app.taskdav.widget
 import android.content.Context
 import android.content.Intent
 import app.taskdav.MainActivity
+import app.taskdav.ui.quickadd.QuickAddActivity
 
 object WidgetIntents {
     const val EXTRA_NAV_TAB = "app.taskdav.EXTRA_NAV_TAB"
@@ -33,5 +34,12 @@ object WidgetIntents {
                 Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_NAV_TAB, "notes")
             putExtra(EXTRA_NOTE_ID, noteId)
+        }
+
+    fun openQuickAdd(context: Context, dayMillis: Long, kind: String? = null): Intent =
+        Intent(context, QuickAddActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(QuickAddActivity.EXTRA_DAY, dayMillis)
+            if (kind != null) putExtra(QuickAddActivity.EXTRA_KIND, kind)
         }
 }

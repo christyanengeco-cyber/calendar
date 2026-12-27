@@ -507,7 +507,7 @@ private fun TaskRow(
 ) {
     val completed = TaskTreeBuilder.isCompleted(node.task)
     val isCategory = node.task.isCategory
-    val color = collectionColorOrDefault(node.collection?.colorArgb)
+    val color = collectionColorOrDefault(node.task.colorArgb ?: node.collection?.colorArgb)
     val context = LocalContext.current
     val dateOrder = LocalDateOrder.current
     SwipeRevealRow(
@@ -561,7 +561,7 @@ private fun TaskRow(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    node.task.summary,
+                    node.task.summary + (TaskTreeBuilder.repeatLabel(node.task)?.let { " $it" } ?: ""),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     textDecoration = if (!isCategory && completed) TextDecoration.LineThrough else null,
@@ -583,6 +583,17 @@ private fun TaskRow(
                             },
                         )
                         started -> add(stringResource(R.string.tasks_meta_started))
+                    }
+                    if (!isCategory) {
+                        TaskTreeBuilder.repeatRemaining(node.task)?.let { remaining ->
+                            add(
+                                stringResource(
+                                    R.string.tasks_meta_repeat,
+                                    remaining,
+                                    node.task.repeatTotal ?: 0,
+                                ),
+                            )
+                        }
                     }
                     node.collection?.displayName?.let { add(it) }
                     val tags = parseCategories(node.task.categories)

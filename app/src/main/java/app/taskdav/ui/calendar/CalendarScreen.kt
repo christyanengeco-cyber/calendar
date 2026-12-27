@@ -1,8 +1,14 @@
 package app.taskdav.ui.calendar
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,9 +39,11 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -59,7 +67,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -67,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.taskdav.R
+import app.taskdav.domain.TaskRepository
 import app.taskdav.data.CalendarViewMode
 import app.taskdav.data.CollectionEntity
 import app.taskdav.data.EventEntity
@@ -77,6 +88,9 @@ import app.taskdav.ui.common.DockScrollPadding
 import app.taskdav.ui.common.ExpressiveExtendedFab
 import app.taskdav.ui.common.ExpressiveFilterChip
 import app.taskdav.ui.common.InlineDateTimePicker
+import app.taskdav.ui.common.ItemColorPicker
+import app.taskdav.ui.common.ReminderPickerDialog
+import app.taskdav.ui.common.ReminderSummaryRow
 import app.taskdav.ui.common.ItemShare
 import app.taskdav.ui.common.ConfirmDeleteDialog
 import app.taskdav.ui.common.SwipeRevealAction
@@ -105,7 +119,29 @@ fun CalendarScreen(
     val context = LocalContext.current
 
     val eventCollections = remember(collections) {
-        collections.filter { it.enabled && (it.supportsVevent || it.supportsVtodo) }
+        collections.filter {
+            it.enabled && (it.supportsVevent || it.supportsVtodo) &&
+                it.href != TaskRepository.PHONE_COLLECTION_HREF
+        }
+    }
+    val calendarPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        if (grants.values.any { it }) viewModel.syncPhoneCalendar()
+    }
+    LaunchedEffect(Unit) {
+        val read = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR)
+        val write = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR)
+        if (read == PackageManager.PERMISSION_GRANTED && write == PackageManager.PERMISSION_GRANTED) {
+            viewModel.syncPhoneCalendar()
+        } else {
+            calendarPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.READ_CALENDAR,
+                    Manifest.permission.WRITE_CALENDAR,
+                ),
+            )
+        }
     }
     val todayStart = remember { CalendarViewModel.startOfDay(System.currentTimeMillis()) }
     val selectedOrToday = ui.selectedDayStartMillis ?: todayStart
@@ -131,17 +167,36 @@ fun CalendarScreen(
             collectionId = ui.editorCollectionId,
             collections = eventCollections,
             recurrence = ui.editorRecurrence,
+            colorArgb = ui.editorColorArgb,
+            reminderOffsets = ui.editorReminderOffsets,
             error = ui.error,
             onSummary = viewModel::setEditorSummary,
             onDescription = viewModel::setEditorDescription,
             onLocation = viewModel::setEditorLocation,
             onCollection = viewModel::setEditorCollection,
             onRecurrence = viewModel::setEditorRecurrence,
+            onColor = viewModel::setEditorColor,
+            onReminder = viewModel::setEditorReminder,
             onStart = viewModel::setEditorStart,
             onEnd = viewModel::setEditorEnd,
             onDismiss = viewModel::dismissEditor,
             onSave = viewModel::saveEditor,
-            onDelete = if (ui.editingEventId != null) viewModel::deleteEditing else null,
+            onDelete = if (ui.editingEventId != null) {
+                { viewModel.deleteEditing(CalendarViewModel.EventDeleteScope.ALL) }
+            } else {
+                null
+            },
+            isRecurring = ui.editorIsRecurring,
+            onDeleteThis = if (ui.editingEventId != null) {
+                { viewModel.deleteEditing(CalendarViewModel.EventDeleteScope.THIS) }
+            } else {
+                null
+            },
+            onDeleteFollowing = if (ui.editingEventId != null) {
+                { viewModel.deleteEditing(CalendarViewModel.EventDeleteScope.FOLLOWING) }
+            } else {
+                null
+            },
             onShare = {
                 val matched = listOf(dayItems, weekItems, upcomingItems)
                     .flatten()
@@ -166,6 +221,27 @@ fun CalendarScreen(
             }.takeIf { ui.editingEventId != null },
         )
         return
+    }
+
+    val monthSwipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
+    val monthSwipeModifier = if (
+        ui.viewMode == CalendarViewMode.MONTHLY || ui.viewMode == CalendarViewMode.MONTHLY_AND_DAILY
+    ) {
+        Modifier.pointerInput(monthSwipeThreshold) {
+            var total = 0f
+            detectHorizontalDragGestures(
+                onDragStart = { total = 0f },
+                onDragCancel = { total = 0f },
+                onDragEnd = {
+                    if (total > monthSwipeThreshold) viewModel.shiftMonth(-1)
+                    else if (total < -monthSwipeThreshold) viewModel.shiftMonth(1)
+                    total = 0f
+                },
+                onHorizontalDrag = { _, dragAmount -> total += dragAmount },
+            )
+        }
+    } else {
+        Modifier
     }
 
     Scaffold(
@@ -197,6 +273,9 @@ fun CalendarScreen(
                         title = stringResource(R.string.calendar_title),
                         modifier = Modifier.weight(1f),
                     )
+                    TextButton(onClick = viewModel::goToday) {
+                        Text(stringResource(R.string.today))
+                    }
                     IconButton(onClick = viewModel::openViewPicker) {
                         Icon(Icons.Default.Apps, contentDescription = stringResource(R.string.calendar_cd_view))
                     }
@@ -220,7 +299,9 @@ fun CalendarScreen(
                 val emptyDayMessage = stringResource(R.string.calendar_empty_day)
                 val monthHintMessage = stringResource(R.string.calendar_month_hint)
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(monthSwipeModifier),
                     contentPadding = DockScrollPadding,
                 ) {
                     when (ui.viewMode) {
@@ -268,6 +349,7 @@ fun CalendarScreen(
                                 dayItems = dayItems,
                                 onOpenTask = onOpenTask,
                                 onEdit = { viewModel.openEdit(it.event) },
+                                onDelete = { viewModel.deleteEvent(it.event.id) },
                                 context = context,
                                 emptyDayMessage = emptyDayMessage,
                                 monthHintMessage = monthHintMessage,
@@ -295,6 +377,7 @@ fun CalendarScreen(
                                 dayItems = dayItems,
                                 onOpenTask = onOpenTask,
                                 onEdit = { viewModel.openEdit(it.event) },
+                                onDelete = { viewModel.deleteEvent(it.event.id) },
                                 context = context,
                                 emptyDayMessage = emptyDayMessage,
                                 monthHintMessage = monthHintMessage,
@@ -331,6 +414,7 @@ fun CalendarScreen(
                                 emptyMessage = emptyWeekMessage,
                                 onOpenTask = onOpenTask,
                                 onEdit = { viewModel.openEdit(it.event) },
+                                onDelete = { viewModel.deleteEvent(it.event.id) },
                                 context = context,
                             )
                         }
@@ -348,6 +432,7 @@ fun CalendarScreen(
                                 dayItems = dayItems,
                                 onOpenTask = onOpenTask,
                                 onEdit = { viewModel.openEdit(it.event) },
+                                onDelete = { viewModel.deleteEvent(it.event.id) },
                                 context = context,
                                 requireSelection = false,
                                 emptyDayMessage = emptyDayMessage,
@@ -368,6 +453,7 @@ fun CalendarScreen(
                                 emptyMessage = emptyListMessage,
                                 onOpenTask = onOpenTask,
                                 onEdit = { viewModel.openEdit(it.event) },
+                                onDelete = { viewModel.deleteEvent(it.event.id) },
                                 context = context,
                             )
                         }
@@ -440,6 +526,7 @@ private fun LazyListScope.dayAgenda(
     dayItems: List<CalendarDayItem>,
     onOpenTask: (Long) -> Unit,
     onEdit: (CalendarDayItem) -> Unit,
+    onDelete: (CalendarDayItem) -> Unit,
     context: android.content.Context,
     emptyDayMessage: String,
     monthHintMessage: String,
@@ -469,6 +556,7 @@ private fun LazyListScope.dayAgenda(
         emptyMessage = emptyDayMessage,
         onOpenTask = onOpenTask,
         onEdit = onEdit,
+        onDelete = onDelete,
         context = context,
     )
 }
@@ -478,6 +566,7 @@ private fun LazyListScope.eventRows(
     emptyMessage: String,
     onOpenTask: (Long) -> Unit,
     onEdit: (CalendarDayItem) -> Unit,
+    onDelete: (CalendarDayItem) -> Unit,
     context: android.content.Context,
 ) {
     if (items.isEmpty()) {
@@ -495,6 +584,7 @@ private fun LazyListScope.eventRows(
                 onEdit = { onEdit(item) },
                 onOpenTask = item.linkedTask?.let { task -> { onOpenTask(task.id) } },
                 onShare = { ItemShare.shareEvent(context, item.event) },
+                onDelete = { onDelete(item) },
                 modifier = Modifier.padding(horizontal = 12.dp),
             )
         }
@@ -510,7 +600,7 @@ private fun WeekHeader(
 ) {
     val context = LocalContext.current
     val end = weekStart + 6 * CalendarViewModel.DAY_MS
-    val label = "${DateFormats.date(context, weekStart)} – ${DateFormats.date(context, end)}"
+    val label = "${DateFormats.date(context, weekStart)} â€“ ${DateFormats.date(context, end)}"
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -623,7 +713,7 @@ private fun MonthGrid(
     val weekdays = remember {
         val labels = ArrayList<String>(7)
         val cal = Calendar.getInstance()
-        cal.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+        cal.set(Calendar.DAY_OF_WEEK, Calendar.SUNDAY)
         repeat(7) {
             labels += cal.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.SHORT, Locale.getDefault())
                 ?.take(2)
@@ -740,11 +830,12 @@ private fun EventRow(
     onEdit: () -> Unit,
     onOpenTask: (() -> Unit)?,
     onShare: (() -> Unit)? = null,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val event = item.event
-    val color = collectionColorOrDefault(item.collection?.colorArgb)
+    val color = collectionColorOrDefault(event.colorArgb ?: item.collection?.colorArgb)
     val linkAction = remember(event.location, event.description, context) {
         resolveEventLink(context, event.location, event.description)
     }
@@ -782,6 +873,16 @@ private fun EventRow(
                     },
                 )
             }
+            SwipeRevealAction(
+                icon = Icons.Default.Delete,
+                contentDescription = stringResource(R.string.action_delete),
+                onClick = {
+                    onDelete()
+                    close()
+                },
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            )
         },
         content = { toggleReveal ->
             Row(
@@ -821,7 +922,7 @@ private fun EventRow(
                     val meta = buildList {
                         item.collection?.displayName?.let { add(it) }
                         linkedTaskMeta?.let { add(it) }
-                    }.joinToString(" · ")
+                    }.joinToString(" Â· ")
                     if (meta.isNotEmpty()) {
                         Text(
                             meta,
@@ -866,21 +967,29 @@ private fun EventEditorScreen(
     collectionId: Long?,
     collections: List<CollectionEntity>,
     recurrence: EventRecurrence.EditState,
+    colorArgb: Int?,
+    reminderOffsets: Set<Long>,
     error: String?,
     onSummary: (String) -> Unit,
     onDescription: (String) -> Unit,
     onLocation: (String) -> Unit,
     onCollection: (Long) -> Unit,
     onRecurrence: (EventRecurrence.EditState) -> Unit,
+    onColor: (Int?) -> Unit,
+    onReminder: (Set<Long>) -> Unit,
     onStart: (Long) -> Unit,
     onEnd: (Long) -> Unit,
     onDismiss: () -> Unit,
     onSave: () -> Unit,
     onDelete: (() -> Unit)?,
+    isRecurring: Boolean = false,
+    onDeleteThis: (() -> Unit)? = null,
+    onDeleteFollowing: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
 ) {
     var collectionExpanded by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showReminder by remember { mutableStateOf(false) }
     val selected = collections.find { it.id == collectionId }
     val repeats = recurrence.mode != EventRecurrence.Mode.NONE
 
@@ -938,7 +1047,7 @@ private fun EventEditorScreen(
                 label = { Text(stringResource(R.string.event_editor_description)) },
                 minLines = 3,
             )
-            if (collections.isNotEmpty()) {
+            if (collections.size > 1) {
                 ExposedDropdownMenuBox(
                     expanded = collectionExpanded,
                     onExpandedChange = { collectionExpanded = it },
@@ -1000,6 +1109,26 @@ private fun EventEditorScreen(
                 placeholder = { Text(stringResource(R.string.event_editor_location_placeholder)) },
             )
 
+            ItemColorPicker(
+                selected = colorArgb,
+                onSelect = onColor,
+            )
+
+            ReminderSummaryRow(
+                offsets = reminderOffsets,
+                onClick = { showReminder = true },
+            )
+            if (showReminder) {
+                ReminderPickerDialog(
+                    initialOffsets = reminderOffsets,
+                    onDismiss = { showReminder = false },
+                    onConfirm = {
+                        onReminder(it)
+                        showReminder = false
+                    },
+                )
+            }
+
             Text(
                 stringResource(R.string.event_editor_repeat),
                 style = MaterialTheme.typography.titleSmall,
@@ -1019,29 +1148,17 @@ private fun EventEditorScreen(
                     },
                 )
                 ExpressiveFilterChip(
+                    label = stringResource(R.string.event_editor_repeat_daily),
+                    selected = recurrence.mode == EventRecurrence.Mode.DAILY,
+                    onClick = {
+                        onRecurrence(recurrence.copy(mode = EventRecurrence.Mode.DAILY))
+                    },
+                )
+                ExpressiveFilterChip(
                     label = stringResource(R.string.event_editor_repeat_weekly),
                     selected = recurrence.mode == EventRecurrence.Mode.WEEKLY,
                     onClick = {
                         onRecurrence(recurrence.copy(mode = EventRecurrence.Mode.WEEKLY))
-                    },
-                )
-                ExpressiveFilterChip(
-                    label = stringResource(R.string.event_editor_repeat_biweekly),
-                    selected = recurrence.mode == EventRecurrence.Mode.EVERY_2_WEEKS,
-                    onClick = {
-                        onRecurrence(recurrence.copy(mode = EventRecurrence.Mode.EVERY_2_WEEKS))
-                    },
-                )
-                ExpressiveFilterChip(
-                    label = stringResource(R.string.event_editor_repeat_n_weeks),
-                    selected = recurrence.mode == EventRecurrence.Mode.EVERY_N_WEEKS,
-                    onClick = {
-                        onRecurrence(
-                            recurrence.copy(
-                                mode = EventRecurrence.Mode.EVERY_N_WEEKS,
-                                intervalWeeks = recurrence.intervalWeeks.coerceAtLeast(3),
-                            ),
-                        )
                     },
                 )
                 ExpressiveFilterChip(
@@ -1066,15 +1183,26 @@ private fun EventEditorScreen(
                     )
                 }
             }
-            if (recurrence.mode == EventRecurrence.Mode.EVERY_N_WEEKS) {
+            if (recurrence.mode != EventRecurrence.Mode.NONE &&
+                recurrence.mode != EventRecurrence.Mode.OTHER
+            ) {
+                val (labelRes, max) = when (recurrence.mode) {
+                    EventRecurrence.Mode.DAILY ->
+                        R.string.event_editor_repeat_every_days to 365
+                    EventRecurrence.Mode.WEEKLY ->
+                        R.string.event_editor_repeat_every_weeks to 52
+                    EventRecurrence.Mode.MONTHLY ->
+                        R.string.event_editor_repeat_every_months to 24
+                    else -> R.string.event_editor_repeat_every_years to 10
+                }
                 OutlinedTextField(
-                    value = recurrence.intervalWeeks.toString(),
+                    value = recurrence.interval.toString(),
                     onValueChange = { raw ->
-                        val n = raw.filter { it.isDigit() }.toIntOrNull()?.coerceIn(1, 52) ?: 1
-                        onRecurrence(recurrence.copy(intervalWeeks = n))
+                        val n = raw.filter { it.isDigit() }.toIntOrNull()?.coerceIn(1, max) ?: 1
+                        onRecurrence(recurrence.copy(interval = n))
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.event_editor_repeat_every_weeks)) },
+                    label = { Text(stringResource(labelRes)) },
                     singleLine = true,
                 )
             }
@@ -1143,15 +1271,50 @@ private fun EventEditorScreen(
     }
 
     if (showDeleteConfirm && onDelete != null) {
-        ConfirmDeleteDialog(
-            title = stringResource(R.string.event_delete_title),
-            body = stringResource(R.string.event_delete_body),
-            onConfirm = {
-                showDeleteConfirm = false
-                onDelete()
-            },
-            onDismiss = { showDeleteConfirm = false },
-        )
+        if (isRecurring && onDeleteThis != null && onDeleteFollowing != null) {
+            AlertDialog(
+                onDismissRequest = { showDeleteConfirm = false },
+                title = { Text(stringResource(R.string.event_delete_recurring_title)) },
+                text = {
+                    Column {
+                        TextButton(
+                            onClick = {
+                                showDeleteConfirm = false
+                                onDelete()
+                            },
+                        ) { Text(stringResource(R.string.event_delete_recurring_all)) }
+                        TextButton(
+                            onClick = {
+                                showDeleteConfirm = false
+                                onDeleteFollowing()
+                            },
+                        ) { Text(stringResource(R.string.event_delete_recurring_following)) }
+                        TextButton(
+                            onClick = {
+                                showDeleteConfirm = false
+                                onDeleteThis()
+                            },
+                        ) { Text(stringResource(R.string.event_delete_recurring_this)) }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = { showDeleteConfirm = false }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                },
+            )
+        } else {
+            ConfirmDeleteDialog(
+                title = stringResource(R.string.event_delete_title),
+                body = stringResource(R.string.event_delete_body),
+                onConfirm = {
+                    showDeleteConfirm = false
+                    onDelete()
+                },
+                onDismiss = { showDeleteConfirm = false },
+            )
+        }
     }
 }
 
@@ -1162,7 +1325,7 @@ private fun timeLabel(context: android.content.Context, event: EventEntity): Str
     return buildString {
         append(DateFormats.dateTime(context, start))
         if (end != null) {
-            append(" – ")
+            append(" â€“ ")
             val sameDay = CalendarViewModel.startOfDay(start) == CalendarViewModel.startOfDay(end)
             if (sameDay) append(DateFormats.time(context, end))
             else append(DateFormats.dateTime(context, end))

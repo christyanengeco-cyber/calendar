@@ -87,10 +87,10 @@ class HomeViewModel(
         fun TaskEntity.toAgenda() = HomeAgendaItem(
             id = id,
             kind = HomeItemKind.TASK,
-            title = summary,
+            title = summary + (TaskTreeBuilder.repeatLabel(this)?.let { " $it" } ?: ""),
             atMillis = dueMillis,
             subtitle = null,
-            colorArgb = colors[collectionId],
+            colorArgb = colorArgb ?: colors[collectionId],
         )
 
         fun EventEntity.toAgenda() = HomeAgendaItem(
@@ -100,7 +100,7 @@ class HomeViewModel(
             atMillis = dtStartMillis,
             allDay = allDay,
             subtitle = location?.takeIf { it.isNotBlank() },
-            colorArgb = colors[collectionId],
+            colorArgb = colorArgb ?: colors[collectionId],
         )
 
         val overdueTasks = open.filter { due ->

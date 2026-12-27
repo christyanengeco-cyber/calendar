@@ -232,36 +232,12 @@ private fun AppDatePickerDialog(
     val initialUtc = remember(initialMillis) { utcMidnightForLocalDate(initialMillis) }
 
     ProvideDateOrderLocale(dateOrder) {
-        val pickerLocale = LocalConfiguration.current.locales.let { locales ->
-            if (locales.isEmpty) Locale.getDefault() else locales[0]
-        }
-        val dateState = remember(pickerLocale, initialUtc) {
-            DatePickerState(
-                locale = pickerLocale,
-                initialSelectedDateMillis = initialUtc,
-                initialDisplayMode = DisplayMode.Picker,
-            )
-        }
-
-        DatePickerDialog(
-            onDismissRequest = onDismiss,
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val picked = dateState.selectedDateMillis ?: return@TextButton
-                        onConfirmUtcMidnight(picked)
-                    },
-                ) { Text(resolvedConfirmLabel) }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-            },
-        ) {
-            // Re-provide inside the dialog window so text-input mode keeps our order.
-            ProvideDateOrderLocale(dateOrder) {
-                DatePicker(state = dateState)
-            }
-        }
+        ScrollableDatePickerDialog(
+            initialUtcMillis = initialUtc,
+            confirmLabel = resolvedConfirmLabel,
+            onDismiss = onDismiss,
+            onConfirm = onConfirmUtcMidnight,
+        )
     }
 }
 

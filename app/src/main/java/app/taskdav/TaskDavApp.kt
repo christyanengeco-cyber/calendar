@@ -20,6 +20,7 @@ import app.taskdav.data.SyncBackend
 import app.taskdav.data.TaskDavDatabase
 import app.taskdav.domain.TaskRepository
 import app.taskdav.sync.CalDavSyncWorker
+import app.taskdav.sync.CompletedCleanupWorker
 import app.taskdav.sync.PhoneCalendarImportWorker
 import app.taskdav.widget.WidgetIntents
 import app.taskdav.widget.WidgetUpdater
@@ -92,17 +93,14 @@ class TaskDavApp : Application() {
     }
 
     fun notifyPhoneCalendarMirrorChanged() {
-        _phoneCalendarMirror.value = accountStore.phoneCalendarMirrorEnabled()
+        _phoneCalendarMirror.value = true
+        appScope.launch { repository.publishToPhoneCalendar() }
     }
 
     fun notifyPhoneCalendarImportChanged() {
-        _phoneCalendarImport.value = accountStore.phoneCalendarImportEnabled()
-        if (accountStore.phoneCalendarImportEnabled()) {
-            PhoneCalendarImportWorker.enqueuePeriodic(this)
-            PhoneCalendarImportWorker.enqueueNow(this)
-        } else {
-            PhoneCalendarImportWorker.cancelAll(this)
-        }
+        _phoneCalendarImport.value = true
+        PhoneCalendarImportWorker.enqueuePeriodic(this)
+        PhoneCalendarImportWorker.enqueueNow(this)
     }
 
     fun notifyWidgetsChanged() {
@@ -175,12 +173,21 @@ class TaskDavApp : Application() {
                 }
             }
         }
-        if (accountStore.phoneCalendarImportEnabled()) {
-            PhoneCalendarImportWorker.enqueuePeriodic(this)
-            PhoneCalendarImportWorker.enqueueNow(this)
+        PhoneCalendarImportWorker.enqueuePeriodic(this)
+        PhoneCalendarImportWorker.enqueueNow(this)
+        CompletedCleanupWorker.enqueuePeriodic(this)
+        CompletedCleanupWorker.enqueueNow(this)
+        appScope.launch {
+            repository.purgeCompletedTasks()
+            repository.importPhoneCalendarEvents()
+            repository.publishToPhoneCalendar()
+            WidgetUpdater.updateAllNow(this@TaskDavApp)
         }
         registerReconnectSync()
         observeSeedForWidgets()
+        // Re-render widgets on every app start: a Glance session cancelled in
+        // background otherwise leaves stale content until the widget is re-added.
+        appScope.launch { WidgetUpdater.updateAllNow(this@TaskDavApp) }
     }
 
     private fun observeSeedForWidgets() {
@@ -188,7 +195,8 @@ class TaskDavApp : Application() {
             appearanceStore.seedColorArgb
                 .distinctUntilChanged()
                 .collect {
-                    WidgetUpdater.updateAllNow(this@TaskDavApp)
+                    runCatching { WidgetUpdater.updateAllNow(this@TaskDavApp) }
+                        .onFailure { e -> android.util.Log.w("TaskDavApp", "widget refresh failed", e) }
                 }
         }
     }

@@ -9,6 +9,7 @@ import app.taskdav.TaskDavApp
 import app.taskdav.data.CalendarViewMode
 import app.taskdav.data.CollectionEntity
 import app.taskdav.data.EventEntity
+import app.taskdav.reminder.Reminders
 import app.taskdav.data.TaskEntity
 import app.taskdav.domain.EventRecurrence
 import app.taskdav.domain.TaskRepository
@@ -27,7 +28,7 @@ data class CalendarUiState(
     val showViewPicker: Boolean = false,
     /** First day of the month currently shown in the grid. */
     val visibleMonthStartMillis: Long = CalendarViewModel.startOfMonthMillis(),
-    /** Monday of the week currently shown in weekly view. */
+    /** Sunday of the week currently shown in weekly view. */
     val visibleWeekStartMillis: Long = CalendarViewModel.startOfWeekMillis(),
     /** Year shown in yearly view. */
     val visibleYear: Int = CalendarViewModel.currentYear(),
@@ -45,6 +46,11 @@ data class CalendarUiState(
     val editorLocation: String = "",
     val editorDescription: String = "",
     val editorCollectionId: Long? = null,
+    val editorColorArgb: Int? = null,
+    val editorReminderOffsets: Set<Long> = emptySet(),
+    val editorIsRecurring: Boolean = false,
+    /** Start of the occurrence the user tapped, for per-occurrence deletes. */
+    val editorOccurrenceMillis: Long? = null,
     val editorRecurrence: EventRecurrence.EditState = EventRecurrence.EditState(),
     /** Full-day hourly timeline (opened by tapping the already-selected date). */
     val showHourlyDay: Boolean = false,
@@ -414,7 +420,10 @@ class CalendarViewModel(
             ?: startOfDay(System.currentTimeMillis())
         val start = beginMillis ?: (day + 10 * 60 * 60 * 1000L)
         val end = endMillis?.coerceAtLeast(start + MIN_DURATION_MS) ?: (start + DEFAULT_DURATION_MS)
-        val cols = collections.value.filter { it.supportsVevent || it.supportsVtodo }
+        val cols = collections.value.filter {
+            it.enabled && (it.supportsVevent || it.supportsVtodo) &&
+                it.href != TaskRepository.PHONE_COLLECTION_HREF
+        }
         _ui.update {
             it.copy(
                 showEditor = true,
@@ -427,6 +436,10 @@ class CalendarViewModel(
                 editorCollectionId = it.collectionFilter
                     ?: cols.firstOrNull()?.id,
                 editorRecurrence = EventRecurrence.EditState(),
+                editorColorArgb = null,
+                editorReminderOffsets = emptySet(),
+                editorIsRecurring = false,
+                editorOccurrenceMillis = null,
                 error = if (cols.isEmpty()) {
                     app.getString(R.string.calendar_error_no_calendar)
                 } else {
@@ -454,9 +467,24 @@ class CalendarViewModel(
                     editorDescription = master.description.orEmpty(),
                     editorCollectionId = master.collectionId,
                     editorRecurrence = EventRecurrence.fromRrule(master.rrule),
+                    editorColorArgb = master.colorArgb,
+                    editorReminderOffsets = Reminders.offsetsOf(
+                        master.reminderOffsets,
+                        master.reminderMillis,
+                        master.dtStartMillis,
+                    ).toSet(),
+                    editorIsRecurring = !master.rrule.isNullOrBlank(),
+                    editorOccurrenceMillis = event.dtStartMillis,
                     error = null,
                 )
             }
+        }
+    }
+
+    fun syncPhoneCalendar() {
+        viewModelScope.launch {
+            runCatching { repository.importPhoneCalendarEvents() }
+            runCatching { repository.publishToPhoneCalendar() }
         }
     }
 
@@ -470,6 +498,9 @@ class CalendarViewModel(
     fun setEditorCollection(id: Long) = _ui.update { it.copy(editorCollectionId = id) }
     fun setEditorRecurrence(state: EventRecurrence.EditState) =
         _ui.update { it.copy(editorRecurrence = state) }
+    fun setEditorColor(argb: Int?) = _ui.update { it.copy(editorColorArgb = argb) }
+    fun setEditorReminder(offsets: Set<Long>) =
+        _ui.update { it.copy(editorReminderOffsets = offsets) }
     fun setEditorStart(millis: Long) = _ui.update {
         it.copy(
             editorStartMillis = millis,
@@ -493,6 +524,7 @@ class CalendarViewModel(
                 return@launch
             }
             val rrule = state.editorRecurrence.toRrule()
+            val reminderOffsets = state.editorReminderOffsets.toList()
             try {
                 val editId = state.editingEventId
                 if (editId == null) {
@@ -504,6 +536,8 @@ class CalendarViewModel(
                         location = state.editorLocation,
                         description = state.editorDescription,
                         rrule = rrule,
+                        colorArgb = state.editorColorArgb,
+                        reminderOffsets = reminderOffsets,
                     )
                 } else {
                     val existing = repository.getEventByUid(
@@ -521,6 +555,10 @@ class CalendarViewModel(
                         rrule = rrule,
                         updateRrule = true,
                         collectionId = collectionId,
+                        colorArgb = state.editorColorArgb,
+                        updateColor = true,
+                        reminderOffsets = reminderOffsets,
+                        updateReminder = true,
                     )
                 }
                 CalDavSyncWorker.enqueueNow(app)
@@ -532,11 +570,41 @@ class CalendarViewModel(
         }
     }
 
-    fun deleteEditing() {
+enum class EventDeleteScope { ALL, THIS, FOLLOWING }
+
+    /** Deletes the whole event (all occurrences of a series) from a list swipe. */
+    fun deleteEvent(id: Long) {
         viewModelScope.launch {
-            val id = _ui.value.editingEventId ?: return@launch
             try {
                 repository.deleteEvent(id)
+                CalDavSyncWorker.enqueueNow(app)
+                repository.tryPushLocalChanges()
+            } catch (e: Exception) {
+                _ui.update { it.copy(error = e.message) }
+            }
+        }
+    }
+
+    fun deleteEditing(scope: EventDeleteScope = EventDeleteScope.ALL) {
+        viewModelScope.launch {
+            val state = _ui.value
+            val id = state.editingEventId ?: return@launch
+            try {
+                when (scope) {
+                    EventDeleteScope.ALL -> repository.deleteEvent(id)
+                    else -> {
+                        val uid = dayItems.value.find { it.event.id == id }?.event?.uid
+                            ?: filteredEvents.value.find { it.id == id }?.uid
+                        val occurrence = state.editorOccurrenceMillis
+                        if (uid == null || occurrence == null) {
+                            repository.deleteEvent(id)
+                        } else if (scope == EventDeleteScope.THIS) {
+                            repository.excludeOccurrence(uid, occurrence)
+                        } else {
+                            repository.truncateRecurrenceBefore(uid, occurrence)
+                        }
+                    }
+                }
                 CalDavSyncWorker.enqueueNow(app)
                 _ui.update { it.copy(showEditor = false, editingEventId = null, error = null) }
                 repository.tryPushLocalChanges()
@@ -597,7 +665,7 @@ class CalendarViewModel(
         fun startOfWeek(millis: Long): Long {
             val cal = Calendar.getInstance()
             cal.timeInMillis = startOfDay(millis)
-            val offset = (cal.get(Calendar.DAY_OF_WEEK) - Calendar.MONDAY + 7) % 7
+            val offset = (cal.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY + 7) % 7
             cal.add(Calendar.DAY_OF_MONTH, -offset)
             return cal.timeInMillis
         }
@@ -615,7 +683,7 @@ class CalendarViewModel(
                 set(Calendar.MILLISECOND, 0)
             }
             val firstDow = cal.get(Calendar.DAY_OF_WEEK)
-            val offset = (firstDow - Calendar.MONDAY + 7) % 7
+            val offset = (firstDow - Calendar.SUNDAY + 7) % 7
             cal.add(Calendar.DAY_OF_MONTH, -offset)
             val rangeStart = cal.timeInMillis
             val rangeEnd = rangeStart + 42 * DAY_MS
@@ -678,9 +746,9 @@ class CalendarViewModel(
             }
             val month = cal.get(Calendar.MONTH)
             val year = cal.get(Calendar.YEAR)
-            // Align grid to week start (Monday = Calendar.MONDAY)
+            // Align grid to week start (Sunday = Calendar.SUNDAY)
             val firstDow = cal.get(Calendar.DAY_OF_WEEK)
-            val offset = (firstDow - Calendar.MONDAY + 7) % 7
+            val offset = (firstDow - Calendar.SUNDAY + 7) % 7
             cal.add(Calendar.DAY_OF_MONTH, -offset)
 
             val colorByCollection = collections.associate { it.id to (it.colorArgb ?: DEFAULT_CALENDAR_COLOR) }
@@ -692,7 +760,7 @@ class CalendarViewModel(
                     event.allDay -> start + DAY_MS
                     else -> start + DEFAULT_DURATION_MS
                 }
-                val color = colorByCollection[event.collectionId] ?: DEFAULT_CALENDAR_COLOR
+                val color = event.colorArgb ?: colorByCollection[event.collectionId] ?: DEFAULT_CALENDAR_COLOR
                 var day = startOfDay(start)
                 val last = startOfDay(endExclusive - 1)
                 while (day <= last) {

@@ -70,6 +70,10 @@ class AppearanceStore(private val context: Context) {
         prefs[KEY_CALENDAR_VIEW] ?: DEFAULT_CALENDAR_VIEW
     }
 
+    val widgetTaskSpacing: Flow<Int> = context.appearanceDataStore.data.map { prefs ->
+        prefs[KEY_WIDGET_TASK_SPACING] ?: DEFAULT_WIDGET_TASK_SPACING
+    }
+
     suspend fun setSeedColorArgb(argb: Int) {
         context.appearanceDataStore.edit {
             it[KEY_SEED_COLOR] = argb
@@ -90,17 +94,24 @@ class AppearanceStore(private val context: Context) {
         context.appearanceDataStore.edit { it[KEY_CALENDAR_VIEW] = id }
     }
 
+    suspend fun setWidgetTaskSpacing(dp: Int) {
+        context.appearanceDataStore.edit { it[KEY_WIDGET_TASK_SPACING] = dp.coerceIn(0, 24) }
+        (context.applicationContext as? app.taskdav.TaskDavApp)?.notifyWidgetsChanged()
+    }
+
     companion object {
         val DEFAULT_SEED_COLOR: Int = DEFAULT_SEED_ARGB
         /** Day-first matches common EU usage; override with Phone default if needed. */
         const val DEFAULT_DATE_ORDER = "dmy"
         const val DEFAULT_FONT = "app"
         const val DEFAULT_CALENDAR_VIEW = "monthly_daily"
+        const val DEFAULT_WIDGET_TASK_SPACING = 3
         private val KEY_SEED_COLOR = intPreferencesKey("seed_color_argb")
         private val KEY_THEME = stringPreferencesKey("theme_id")
         private val KEY_DATE_ORDER = stringPreferencesKey("date_order")
         private val KEY_FONT = stringPreferencesKey("font_preference")
         private val KEY_CALENDAR_VIEW = stringPreferencesKey("calendar_view_mode")
+        private val KEY_WIDGET_TASK_SPACING = intPreferencesKey("widget_task_spacing")
 
         private fun seedFromLegacyTheme(themeId: String?): Int = when (themeId) {
             "ocean" -> (0xFF shl 24) or (0x15 shl 16) or (0x65 shl 8) or 0xA0

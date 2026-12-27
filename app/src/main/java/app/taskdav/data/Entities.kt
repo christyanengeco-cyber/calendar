@@ -49,6 +49,15 @@ data class TaskEntity(
     val sortOrder: Int = 0,
     /** Nestable folder VTODO (X-TASKDAV-KIND:CATEGORY) */
     val isCategory: Boolean = false,
+    /** Total repetitions ("Tomar água x10"); null = normal task. */
+    val repeatTotal: Int? = null,
+    val repeatDone: Int = 0,
+    /** User-picked color for this item; null = use the collection color. */
+    val colorArgb: Int? = null,
+    /** When to notify; null = no reminder. */
+    val reminderMillis: Long? = null,
+    /** Minutes-before offsets, comma-separated; each one schedules an alarm. */
+    val reminderOffsets: String? = null,
     val icsRaw: String?,
     val dirty: Boolean = false,
     val deleted: Boolean = false,
@@ -76,8 +85,16 @@ data class EventEntity(
     val allDay: Boolean = false,
     /** iCalendar RRULE value without the property name, e.g. FREQ=WEEKLY;INTERVAL=2 */
     val rrule: String? = null,
+    /** User-picked color for this item; null = use the collection color. */
+    val colorArgb: Int? = null,
+    /** Comma-separated millis of occurrences deleted from the series (EXDATE). */
+    val exdates: String? = null,
     /** Row id in [android.provider.CalendarContract.Events] when mirrored to the phone calendar. */
     val systemEventId: Long? = null,
+    /** When to notify; null = no reminder. */
+    val reminderMillis: Long? = null,
+    /** Minutes-before offsets, comma-separated; each one schedules an alarm. */
+    val reminderOffsets: String? = null,
     val icsRaw: String?,
     val dirty: Boolean = false,
     val deleted: Boolean = false,

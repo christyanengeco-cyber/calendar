@@ -16,6 +16,7 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -28,7 +29,7 @@ fun WidgetShell(
     subtitle: String? = null,
     headerAction: Action? = null,
     headerTrailing: @Composable (() -> Unit)? = null,
-    content: @Composable () -> Unit,
+    content: @Composable androidx.glance.layout.ColumnScope.() -> Unit,
 ) {
     Column(
         modifier = GlanceModifier
@@ -95,6 +96,36 @@ fun WidgetEmptyLine(colors: WidgetColors, text: String) {
 }
 
 @Composable
+fun WidgetItemDot(
+    colorArgb: Int?,
+    fallback: androidx.glance.unit.ColorProvider,
+    size: androidx.compose.ui.unit.Dp = 6.dp,
+) {
+    val color = colorArgb?.let {
+        androidx.glance.color.ColorProvider(
+            day = androidx.compose.ui.graphics.Color(it),
+            night = androidx.compose.ui.graphics.Color(it),
+        )
+    } ?: fallback
+    androidx.glance.layout.Box(
+        modifier = GlanceModifier
+            .size(size)
+            .cornerRadius(size / 2)
+            .background(color),
+    ) {}
+}
+
+class RefreshWidgetsAction : androidx.glance.appwidget.action.ActionCallback {
+    override suspend fun onAction(
+        context: android.content.Context,
+        glanceId: androidx.glance.GlanceId,
+        parameters: androidx.glance.action.ActionParameters,
+    ) {
+        WidgetUpdater.updateAllNow(context)
+    }
+}
+
+@Composable
 fun WidgetRangeChip(
     label: String,
     selected: Boolean,
@@ -107,13 +138,14 @@ fun WidgetRangeChip(
         text = label,
         style = TextStyle(
             color = fg,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
         ),
         modifier = GlanceModifier
             .cornerRadius(10.dp)
             .background(bg)
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-            .clickable(onClick),
+            .clickable(onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        maxLines = 1,
     )
 }

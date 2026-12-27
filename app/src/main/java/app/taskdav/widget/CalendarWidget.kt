@@ -33,8 +33,18 @@ class CalendarWidget : GlanceAppWidget() {
         val openCalendar = actionStartActivity(WidgetIntents.openTab(context, "calendar"))
         provideContent {
             GlanceTheme {
-                CalendarWidgetContent(localized, colors, model, openCalendar)
+                CalendarWidgetContent(localized, colors, latest ?: model, openCalendar)
             }
+        }
+    }
+
+    companion object {
+        // Same reason as AgendaCalendarWidget: a live Glance session may skip provideGlance.
+        @Volatile
+        private var latest: CalendarWidgetModel? = null
+
+        suspend fun publishLatest(context: Context) {
+            latest = WidgetDataLoader.loadCalendar(context)
         }
     }
 }
@@ -63,6 +73,8 @@ private fun CalendarWidgetContent(
                             .padding(vertical = 4.dp)
                             .clickable(openCalendar),
                     ) {
+                        WidgetItemDot(colorArgb = event.colorArgb, fallback = colors.primary)
+                        Spacer(modifier = GlanceModifier.width(6.dp))
                         Text(
                             text = event.timeLabel,
                             style = TextStyle(

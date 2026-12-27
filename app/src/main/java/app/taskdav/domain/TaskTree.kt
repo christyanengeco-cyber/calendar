@@ -69,6 +69,14 @@ object TaskTreeBuilder {
         return task.completedMillis != null
     }
 
+    /** Remaining repetitions for a repeating task ("x10" → 10, then 9…), null if not repeating. */
+    fun repeatRemaining(task: TaskEntity): Int? {
+        val total = task.repeatTotal ?: return null
+        return (total - task.repeatDone).coerceAtLeast(1)
+    }
+
+    fun repeatLabel(task: TaskEntity): String? = repeatRemaining(task)?.let { "x$it" }
+
     fun isStarted(task: TaskEntity): Boolean {
         if (isCompleted(task)) return false
         if (task.status.equals("IN-PROCESS", ignoreCase = true)) return true
@@ -99,4 +107,7 @@ data class TaskEditorState(
     val linkedEventUid: String? = null,
     val linkedEvent: EventEntity? = null,
     val isCategory: Boolean = false,
+    val colorArgb: Int? = null,
+    val reminderOffsets: Set<Long>? = null,
+    val repeatTotal: Int? = null,
 )

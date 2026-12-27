@@ -27,7 +27,7 @@ data class TasksUiState(
     val collectionFilter: Long? = null,
     val tagFilter: String? = null,
     val availableTags: List<String> = emptyList(),
-    val showCompleted: Boolean = true,
+    val showCompleted: Boolean = false,
     val syncMessage: String? = null,
     val syncing: Boolean = false,
     val error: String? = null,
